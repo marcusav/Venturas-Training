@@ -148,7 +148,16 @@ const TEMPLATE: WeekTemplate[] = [
       { weekday: 6, type: "Longo", km: 7 },
     ],
   },
-  { start: "2026-11-30", label: "Semana 3", easy1: 6.5, easy2: 6.5, long: 8.5 }, // longo 7 → 8,5 (+21%)
+  // Semana 3 como foi feita: o treino de terça saiu na segunda (30/11); o de quinta foi
+  // interrompido (4 km) e refeito na sexta (04/12); longo mantido no sábado.
+  {
+    start: "2026-11-30", label: "Semana 3", easy1: 6.5, easy2: 6.5, long: 8.5,
+    custom: [
+      { weekday: 1, type: "Rodagem leve", km: 6.5 },
+      { weekday: 5, type: "Leve + strides", km: 6.5, structure: "Treino de quinta refeito na sexta (na quinta parou em 4 km). 1 km aquecimento, 5 km Z2, 4×20 s strides soltos, 0,5 km solto" },
+      { weekday: 6, type: "Longo", km: 8.5 }, // longo 7 → 8,5 (+21%)
+    ],
+  },
   { start: "2026-12-07", label: "Semana 4: alívio", easy1: 5, easy2: 5, long: 7, deload: true },
   { start: "2026-12-14", label: "Semana 5", easy1: 7, easy2: 7, long: 10.5 },
   { start: "2026-12-21", label: "Semana 6", easy1: 7, easy2: 7, long: 13 },

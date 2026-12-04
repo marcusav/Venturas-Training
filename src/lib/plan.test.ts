@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { applyOverrides, buildPlan, nextWorkout, PLAN, validDays, weekFor, workoutOn } from "./plan";
 
 describe("plano", () => {
-  it("a partir da semana 2, treinos caem em terça, quinta e sábado", () => {
-    for (const w of PLAN.slice(2)) {
+  it("a partir da semana 4, treinos caem em terça, quinta e sábado", () => {
+    for (const w of PLAN.slice(3)) {
       const days = w.workouts.map((x) => new Date(`${x.date}T12:00:00Z`).getUTCDay());
       expect(days).toEqual([2, 4, 6]);
     }
@@ -20,6 +20,14 @@ describe("plano", () => {
   it("semana 1 cai em quarta, quinta e sábado", () => {
     const days = PLAN[0].workouts.map((x) => new Date(`${x.date}T12:00:00Z`).getUTCDay());
     expect(days).toEqual([3, 4, 6]);
+  });
+
+  it("semana 3 como foi feita: segunda, sexta e sábado, independente dos dias escolhidos", () => {
+    const w = PLAN[2];
+    expect(w.workouts.map((x) => x.date)).toEqual(["2026-11-30", "2026-12-04", "2026-12-05"]);
+    expect(w.workouts.map((x) => x.km)).toEqual([6.5, 6.5, 8.5]);
+    expect(w.workouts[2].type).toBe("Longo");
+    expect(buildPlan({ easy1: 1, easy2: 3, long: 0 })[2].workouts.map((x) => x.date)).toEqual(w.workouts.map((x) => x.date));
   });
 
   it("primeiro 15 km no sábado 09/01/2027", () => {
@@ -40,7 +48,7 @@ describe("plano", () => {
 
   it("usa os dias escolhidos pelo atleta (semana 1 mantém os dias fixos)", () => {
     const plan = buildPlan({ easy1: 1, easy2: 3, long: 0 }); // seg, qua, dom
-    const w2 = plan[2].workouts;
+    const w2 = plan[3].workouts;
     expect(w2.map((x) => new Date(`${x.date}T12:00:00Z`).getUTCDay())).toEqual([1, 3, 0]);
     expect(w2[2].type).toBe("Longo");
     expect(plan[0].workouts.map((x) => x.date)).toEqual(PLAN[0].workouts.map((x) => x.date));
@@ -54,16 +62,16 @@ describe("plano", () => {
   });
 
   it("aplica km, mudança de dia e pulo, só dentro da mesma semana", () => {
-    const [a, b, c] = PLAN[2].workouts; // 01/12, 03/12, 05/12
+    const [a, b, c] = PLAN[3].workouts; // 08/12, 10/12, 12/12
     const plan = applyOverrides(PLAN, [
       { plannedDate: a.plannedDate, km: 7.3 },
-      { plannedDate: b.plannedDate, date: "2026-12-06" },
-      { plannedDate: c.plannedDate, date: "2026-12-12" }, // fora da semana: ignora
+      { plannedDate: b.plannedDate, date: "2026-12-13" },
+      { plannedDate: c.plannedDate, date: "2026-12-19" }, // fora da semana: ignora
     ]);
-    const w = plan[2].workouts;
-    expect(w.map((x) => x.date)).toEqual(["2026-12-01", "2026-12-05", "2026-12-06"]);
+    const w = plan[3].workouts;
+    expect(w.map((x) => x.date)).toEqual(["2026-12-08", "2026-12-12", "2026-12-13"]);
     expect(w[0].km).toBe(7.5);
-    expect(w[0].plannedKm).toBe(6.5);
+    expect(w[0].plannedKm).toBe(5);
     expect(w[0].structure).toContain("6 km contínuo");
 
     const skipped = applyOverrides(PLAN, [{ plannedDate: a.plannedDate, skipped: true }]);
