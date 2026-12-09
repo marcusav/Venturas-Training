@@ -24,6 +24,7 @@ Regras:
 - Deriva: FC subindo >5% mantendo o pace em treino Z2 indica fadiga acumulada ou desidratação. Desacoplamento >5% indica base aeróbica ainda insuficiente para aquela duração.
 - ACWR: <0,8 destreino; 0,8–1,3 ideal; 1,3–1,5 atenção; >1,5 risco. Aumento semanal >10–15% é zona de risco de lesão.
 - Ajuste dinâmico: se houver fadiga excessiva, ou se os dados indicarem que os 2 últimos treinos falharam o alvo, reduza o volume ou a intensidade do próximo treino e diga quanto.
+- Intervalado Z3 (tiros de 146–159 bpm): o estímulo é atingido se os tiros ficaram em Z3 sem muito tempo em Z4 ou acima. Não julgue deriva nem splits como num treino contínuo. Na esteira o pace do relógio é estimado: julgue pela FC. Se for reduzir, troque o intervalado por rodagem leve em Z2.
 - O objetivo é saúde e consistência; nunca incentive forçar com dor.
 - No máximo 180 palavras.`;
 

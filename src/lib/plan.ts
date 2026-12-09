@@ -9,10 +9,13 @@ export const ATHLETE_GOAL =
 export const TARGET = {
   z2HrMax: 145,
   z2HrMin: 130,
+  /** Z3 (tiros do intervalado), zonas do Strava. */
+  z3HrMin: 146,
+  z3HrMax: 159,
   note: "A FC manda, não o pace. Em Z2 o pace é livre (provavelmente 6:50–7:20/km no calor do Rio).",
 };
 
-export type WorkoutType = "Rodagem leve" | "Leve + strides" | "Longo" | "Longo 15 km";
+export type WorkoutType = "Rodagem leve" | "Leve + strides" | "Intervalado Z3" | "Longo" | "Longo 15 km";
 
 export interface Workout {
   date: string; // YYYY-MM-DD (horário local)
@@ -56,6 +59,13 @@ export interface WorkoutOverride {
 const br = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
 const Z2 = `Z2: FC ${TARGET.z2HrMin}–${TARGET.z2HrMax} bpm, pace livre`;
+const Z3_TIROS = `Tiros em Z3: FC ${TARGET.z3HrMin}–${TARGET.z3HrMax} bpm; aquecimento, trote e desaquecimento em Z2 (até ${TARGET.z2HrMax}). Na esteira, guie pela FC`;
+
+function targetFor(type: WorkoutType): string {
+  if (type === "Leve + strides") return `${Z2}; strides sem forçar`;
+  if (type === "Intervalado Z3") return Z3_TIROS;
+  return Z2;
+}
 
 export function addDays(iso: string, days: number): string {
   const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
@@ -84,6 +94,8 @@ export function structureFor(type: WorkoutType, km: number): string {
       return km > 2
         ? `1 km aquecimento, ${br(km - 1.5)} km Z2, 4×20 s strides soltos, 0,5 km solto`
         : "Trote leve + 4×20 s strides soltos";
+    case "Intervalado Z3":
+      return `10 min aquecimento em Z2 (FC até ${TARGET.z2HrMax}), 3×4 min em Z3 (FC ${TARGET.z3HrMin}–${TARGET.z3HrMax}) com 2 min de trote entre os tiros, 5 min desaquecimento. ~30 min no total. Se a FC passar de ${TARGET.z3HrMax}, diminua a velocidade`;
     case "Longo 15 km":
       return "Tudo em Z2. Hidratação a cada 20–25 min. Caminhe 30 s se a FC passar de 145";
     case "Longo":
@@ -110,7 +122,7 @@ function makeWorkout(date: string, type: WorkoutType, km: number): Workout {
     type,
     km,
     structure: structureFor(type, km),
-    target: type === "Leve + strides" ? `${Z2}; strides sem forçar` : Z2,
+    target: targetFor(type),
     plannedDate: date,
     plannedKm: km,
   };
@@ -155,10 +167,22 @@ const TEMPLATE: WeekTemplate[] = [
     custom: [
       { weekday: 1, type: "Rodagem leve", km: 6.5 },
       { weekday: 5, type: "Leve + strides", km: 6.5, structure: "Treino de quinta refeito na sexta (na quinta parou em 4 km). 1 km aquecimento, 5 km Z2, 4×20 s strides soltos, 0,5 km solto" },
-      { weekday: 6, type: "Longo", km: 8.5 }, // longo 7 → 8,5 (+21%)
+      { weekday: 6, type: "Longo", km: 8.5 }, // longo 7 → 8,5 (+21%). Não foi feito (sem corrida no sáb 05/12).
     ],
   },
-  { start: "2026-12-07", label: "Semana 4: alívio", easy1: 5, easy2: 5, long: 7, deload: true },
+  // Semana 4 (alívio, ~17,5 km): seg e ter sem corrida. Pedido do atleta: um treino mais
+  // intenso e mais curto. Qua e qui na esteira (pace do relógio não vale, guiar pela FC).
+  // Longo de 8,5 km repetido no sábado, porque o da semana 3 não saiu. ACWR alto (~2,1):
+  // volume não sobe. O intervalado evolui (4×5 ou 2×10 min) só se a FC responder bem,
+  // 1x por semana e nunca na véspera do longo.
+  {
+    start: "2026-12-07", label: "Semana 4: alívio + intervalado", easy1: 5, easy2: 5, long: 8.5, deload: true,
+    custom: [
+      { weekday: 3, type: "Intervalado Z3", km: 5 },
+      { weekday: 4, type: "Rodagem leve", km: 4, structure: "4 km contínuos em Z2 na esteira, inclinação 1%. Guie pela FC (até 145)" },
+      { weekday: 6, type: "Longo", km: 8.5 },
+    ],
+  },
   { start: "2026-12-14", label: "Semana 5", easy1: 7, easy2: 7, long: 10.5 },
   { start: "2026-12-21", label: "Semana 6", easy1: 7, easy2: 7, long: 13 },
   { start: "2026-12-28", label: "Semana 7: alívio", easy1: 6, easy2: 6, long: 9, deload: true },
@@ -182,7 +206,9 @@ export function applyOverrides(plan: PlanWeek[], overrides: WorkoutOverride[]): 
         if (!o) return x;
         const km = o.km && o.km > 0 ? Math.round(o.km * 2) / 2 : x.km;
         const date = o.date && o.date >= w.start && o.date <= end ? o.date : x.date;
-        return { ...x, km, date, structure: structureFor(x.type, km), skipped: Boolean(o.skipped) };
+        // Mantém a estrutura escrita na planilha se o km não mudou (só mudou o dia).
+        const structure = km === x.km ? x.structure : structureFor(x.type, km);
+        return { ...x, km, date, structure, skipped: Boolean(o.skipped) };
       })
       .sort((a, b) => a.date.localeCompare(b.date));
     return { ...w, workouts };
