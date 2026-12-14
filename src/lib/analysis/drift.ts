@@ -18,7 +18,7 @@ export interface DriftResult {
   paceChangePct: number;
   /** Desacoplamento Pa:FC (%): queda da razão velocidade/FC da 1ª para a 2ª metade. */
   decouplingPct: number;
-  /** FC subiu >5% mantendo pace (±3%), critério do protocolo para treinos Z2. */
+  /** FC subiu >5% mantendo pace (±3%), critério do protocolo para treinos Z2 contínuos (não vale para intervalado). */
   hrDriftFlag: boolean;
   /** Desacoplamento >5%, sinal clássico de base aeróbica insuficiente ou fadiga. */
   decouplingFlag: boolean;

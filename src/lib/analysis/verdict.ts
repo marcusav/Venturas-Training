@@ -30,6 +30,11 @@ export function aboveZ2Pct(a: ActivityAnalysis): number | null {
   return (a.timeInZonesS.slice(2).reduce((s, v) => s + v, 0) / total) * 100;
 }
 
+/** Treino planejado é um intervalado (tiros em Z3)? */
+export function isInterval(p: PlannedLite | null): boolean {
+  return Boolean(p && p.type.startsWith("Intervalado"));
+}
+
 /** O treino ficou acima da zona-alvo (mais da metade do tempo acima da Z2)? */
 export function missedTarget(a: ActivityAnalysis | null): boolean {
   const hi = a ? aboveZ2Pct(a) : null;
@@ -46,9 +51,22 @@ export function ruleBasedFeedback(i: VerdictInput): string {
   const km = a.distanceM / 1000;
   const bullets: string[] = [];
 
-  // 1. Veredito: o plano atual é todo em Z2.
+  // 1. Veredito: rodagens e longos em Z2; intervalado com tiros em Z3 (146–159), sem Z4.
+  const interval = isInterval(i.planned);
+  const total = a.timeInZonesS.reduce((s, v) => s + v, 0);
+  const z4plus = total ? (a.timeInZonesS.slice(3).reduce((s, v) => s + v, 0) / total) * 100 : null;
   let verdict: string;
-  if (hi === null) {
+  if (interval) {
+    if (hi === null || z4plus === null) {
+      verdict = "Sem frequência cardíaca, não dá para confirmar se os tiros ficaram em Z3.";
+    } else if (z4plus > 15) {
+      verdict = `Estímulo passou do ponto: ${pct(z4plus)} do tempo em Z4 ou acima. Os tiros eram para Z3 (FC até 159).`;
+    } else if (hi < 15) {
+      verdict = `Estímulo abaixo do esperado: só ${pct(hi)} do tempo em Z3. Os tiros ficaram leves demais.`;
+    } else {
+      verdict = `Estímulo atingido: intervalado com ${pct(hi)} do tempo em Z3, como planejado.`;
+    }
+  } else if (hi === null) {
     verdict = "Sem frequência cardíaca, não dá para confirmar se o estímulo Z2 foi atingido.";
   } else if (hi <= 20) {
     verdict = "Estímulo atingido: treino aeróbico em Z2, como planejado.";
@@ -65,13 +83,15 @@ export function ruleBasedFeedback(i: VerdictInput): string {
   if (a.avgHr) {
     bullets.push(
       `FC média ${Math.round(a.avgHr)} bpm (Z${a.avgHrZone}).` +
-        (hi !== null && hi > 20 ? " Para ficar em Z2, diminua o ritmo ou caminhe 30 s quando passar de 145." : ""),
+        (!interval && hi !== null && hi > 20 ? " Para ficar em Z2, diminua o ritmo ou caminhe 30 s quando passar de 145." : ""),
     );
   }
 
-  // 3. Deriva
-  const d = a.drift;
-  if (d) {
+  // 3. Deriva (e 4. splits) só valem para treino contínuo; no intervalado a FC sobe de propósito.
+  const d = interval ? null : a.drift;
+  if (interval) {
+    bullets.push("Intervalado: deriva e splits não se aplicam. Na esteira, vale a FC, não o pace do relógio.");
+  } else if (d) {
     if (d.hrDriftFlag) {
       bullets.push(
         `Deriva: FC subiu ${pct(d.hrChangePct)} com o mesmo pace. Sinal de fadiga acumulada ou desidratação.`,
@@ -86,7 +106,7 @@ export function ruleBasedFeedback(i: VerdictInput): string {
   }
 
   // 4. Splits
-  const s = a.splits;
+  const s = interval ? null : a.splits;
   if (s) {
     if (s.fastStart) bullets.push("Saída forte demais: o início foi mais rápido e o ritmo caiu no fim.");
     else if (s.pattern === "positivo") bullets.push(`Splits positivos: 2ª metade ${br(s.halfDiffPct)}% mais lenta.`);
@@ -120,7 +140,9 @@ export function ruleBasedFeedback(i: VerdictInput): string {
     if (loadRisk || fatigue || twoMisses) {
       const reduced = Math.max(3, Math.round(i.next.km * 0.8 * 2) / 2);
       const why = loadRisk ? "carga alta" : twoMisses ? "dois treinos seguidos acima da zona" : "sinais de fadiga";
-      nextText = `${base} → reduza para ${kmBR(reduced)} km por causa de ${why}. Tudo em Z2 (FC ≤145), sem pressa.`;
+      nextText = isInterval(i.next)
+        ? `${base} → troque por rodagem leve de ${kmBR(reduced)} km por causa de ${why}. Tudo em Z2 (FC ≤145), sem tiros.`
+        : `${base} → reduza para ${kmBR(reduced)} km por causa de ${why}. Tudo em Z2 (FC ≤145), sem pressa.`;
     } else {
       nextText = `${base}, como planejado. ${i.next.structure ?? ""}`.trim();
     }

@@ -65,6 +65,51 @@ describe("feedback por regras", () => {
     expect(t).toContain("dois treinos seguidos acima da zona");
   });
 
+  const intervalado = { date: "2026-12-09", type: "Intervalado Z3", km: 5 };
+
+  it("intervalado com tiros em Z3: estímulo atingido, sem julgar deriva", () => {
+    const t = ruleBasedFeedback({
+      analysis: analysis([100, 1100, 600, 60, 0], {
+        distanceM: 5000,
+        drift: {
+          firstHalf: { durationS: 900, distanceM: 2400, gapSpeed: 2.69, avgHr: 135 },
+          secondHalf: { durationS: 900, distanceM: 2400, gapSpeed: 2.69, avgHr: 150 },
+          hrChangePct: 11,
+          paceChangePct: 0,
+          decouplingPct: 10,
+          hrDriftFlag: true,
+          decouplingFlag: true,
+        },
+      }),
+      load: load(),
+      planned: intervalado,
+      next,
+      previousMisses: 0,
+    });
+    expect(t.split("\n")[0]).toBe("Veredito: Estímulo atingido: intervalado com 35% do tempo em Z3, como planejado.");
+    expect(t).not.toContain("Deriva:");
+    expect(t).toContain("deriva e splits não se aplicam");
+    expect(t).toContain("como planejado.");
+  });
+
+  it("intervalado com muito Z4 passou do ponto; leve demais fica abaixo", () => {
+    const forte = ruleBasedFeedback({ analysis: analysis([0, 900, 500, 500, 0]), load: load(), planned: intervalado, next, previousMisses: 0 });
+    expect(forte).toMatch(/^Veredito: Estímulo passou do ponto: 26% do tempo em Z4/);
+    const leve = ruleBasedFeedback({ analysis: analysis([200, 1600, 100, 0, 0]), load: load(), planned: intervalado, next, previousMisses: 0 });
+    expect(leve).toMatch(/^Veredito: Estímulo abaixo do esperado: só 5% do tempo em Z3/);
+  });
+
+  it("com fadiga, o próximo intervalado vira rodagem leve", () => {
+    const t = ruleBasedFeedback({
+      analysis: analysis([0, 300, 1500, 500, 0]),
+      load: load(),
+      planned: null,
+      next: intervalado,
+      previousMisses: 1,
+    });
+    expect(t).toContain("troque por rodagem leve de 4 km");
+  });
+
   it("volume abaixo do planejado", () => {
     const t = ruleBasedFeedback({
       analysis: analysis([0, 2000, 100, 0, 0], { distanceM: 3000 }),
