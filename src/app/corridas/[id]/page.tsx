@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatPace, paceFromSpeed, round } from "@/lib/analysis";
 import { verdictOf } from "@/lib/coach";
@@ -7,7 +6,8 @@ import { env } from "@/lib/env";
 import { myPlan } from "@/lib/my-plan";
 import { workoutOn } from "@/lib/plan";
 import { requireAthleteId } from "@/lib/session";
-import { dateBR, runLine, ZoneBar } from "@/components/ui";
+import { Big } from "@/components/hero";
+import { BackHeader, dateBR, Icon, Notice, RunMetrics, SectionTitle, ZoneBar } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -31,29 +31,30 @@ export default async function Corrida({
 
   return (
     <main>
-      <header className="top">
-        <h1>{r.name ?? "Corrida"}</h1>
-        <Link href="/corridas" className="small">‹ Corridas</Link>
-      </header>
+      <BackHeader href="/corridas" label="Corridas" title={r.name ?? "Corrida"} />
 
-      <section className="card">
-        <div className="small muted">{dateBR(date)}</div>
-        <div>{runLine(r)}</div>
+      <section className="hero">
+        <div className="eyebrow">{dateBR(date)}</div>
+        <Big value={r.distance_m / 1000} />
+        <RunMetrics run={r} />
         {planned && (
-          <div className="small muted" style={{ marginTop: 6 }}>
-            Planejado: {planned.type}, {planned.km} km · {planned.target}
-          </div>
+          <ul className="facts">
+            <li>
+              <Icon name="goal" size={18} />
+              <span>Planejado: {planned.type}, {planned.km.toLocaleString("pt-BR")} km. {planned.target}</span>
+            </li>
+          </ul>
         )}
-        <div style={{ marginTop: 8 }}>
-          <a className="small" href={`https://www.strava.com/activities/${r.id}`} target="_blank" rel="noreferrer">
-            Abrir no Strava
+        <div className="actions">
+          <a className="btn outline" href={`https://www.strava.com/activities/${r.id}`} target="_blank" rel="noreferrer">
+            <Icon name="external" size={18} /> Abrir no Strava
           </a>
         </div>
       </section>
 
       <section className="card">
-        <h2>Treinador</h2>
-        {erro && <p className="notice">Não foi possível gerar o feedback agora. Tente de novo.</p>}
+        <SectionTitle icon="coach">Treinador</SectionTitle>
+        {erro && <Notice tone="warn">Não foi possível gerar o feedback agora. Tente de novo.</Notice>}
         {r.feedback ? (
           <>
             {verdict && <p className="verdict">Veredito: {verdict}</p>}
@@ -63,7 +64,7 @@ export default async function Corrida({
           <p className="muted">Ainda sem feedback para esta corrida.</p>
         )}
         <form action={`/api/activities/${r.id}/feedback`} method="post" style={{ marginTop: 10 }}>
-          <button className="btn ghost" type="submit">{r.feedback ? "Refazer feedback" : "Gerar feedback"}</button>
+          <button className="btn ghost" type="submit"><Icon name="sync" size={18} /> {r.feedback ? "Refazer feedback" : "Gerar feedback"}</button>
         </form>
         <p className="small muted">
           {env.hasClaude ? "Feedback escrito pelo Claude." : "Feedback automático por regras (gratuito)."}
@@ -73,12 +74,12 @@ export default async function Corrida({
       {a ? (
         <>
           <section className="card">
-            <h2>Zonas de FC</h2>
+            <SectionTitle icon="heart">Zonas de FC</SectionTitle>
             <ZoneBar seconds={a.timeInZonesS} />
           </section>
 
           <section className="card">
-            <h2>Deriva cardíaca</h2>
+            <SectionTitle icon="load">Deriva cardíaca</SectionTitle>
             {a.drift ? (
               <>
                 <div className="stats compact">
@@ -108,7 +109,7 @@ export default async function Corrida({
           {a.splits && (
             <section className="card">
               <div className="row">
-                <h2>Splits</h2>
+                <SectionTitle icon="splits">Splits</SectionTitle>
                 <span className="badge">
                   {a.splits.pattern}
                   {a.splits.fastStart ? " · saída forte" : ""}
@@ -133,7 +134,7 @@ export default async function Corrida({
           )}
         </>
       ) : (
-        <p className="notice">Análise ainda não disponível. Toque em Gerar feedback para analisar.</p>
+        <Notice tone="warn">Análise ainda não disponível. Toque em Gerar feedback para analisar.</Notice>
       )}
     </main>
   );

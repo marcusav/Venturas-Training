@@ -5,7 +5,8 @@ import { myPlan } from "@/lib/my-plan";
 import { RUN_TYPES } from "@/lib/pipeline";
 import { addDays, todayLocal } from "@/lib/plan";
 import { requireAthleteId } from "@/lib/session";
-import { dateBR, Icon, km, runLine } from "@/components/ui";
+import { WorkoutFace } from "@/components/hero";
+import { BackHeader, dateBR, Icon, km, Notice, RunMetrics, SectionTitle } from "@/components/ui";
 import { changeKm, moveWorkout, resetWorkout, toggleSkip } from "../../actions";
 
 export const dynamic = "force-dynamic";
@@ -30,35 +31,34 @@ export default async function Treino({ params }: { params: Promise<{ date: strin
 
   return (
     <main className="app">
-      <header className="top">
-        <Link href="/plano" className="small">‹ Plano</Link>
-      </header>
+      <BackHeader href="/plano" label="Plano" title="Treino" />
 
       <section className={`hero ${w.skipped ? "muted-hero" : ""}`}>
         <div className="eyebrow">{week.label} · {dateBR(w.date)}{w.date === today ? " · hoje" : ""}</div>
-        <div className="big">{km(w.km)}</div>
-        <div className="title">{w.type}{w.skipped ? " (pulado)" : ""}</div>
-        <div className="sub">{w.structure}</div>
-        <div className="pill">{w.target}</div>
+        <WorkoutFace w={w} />
       </section>
 
       {run && (
         <Link className="card linkcard" href={`/corridas/${run.id}`}>
-          <div>
-            <div className="small muted">Corrida feita</div>
-            <strong>{runLine(run)}</strong>
+          <span className="mark feito"><Icon name="check" size={16} /></span>
+          <div className="grow">
+            <div className="itemtop">
+              <strong>Corrida feita</strong>
+              <b className="kmcol">{km(run.distance_m / 1000, 1)}</b>
+            </div>
+            <RunMetrics run={run} />
           </div>
-          <Icon name="chevron" />
+          <Icon name="chevron" size={18} />
         </Link>
       )}
 
       <section className="card">
-        <h2>Distância</h2>
+        <SectionTitle icon="distance">Distância</SectionTitle>
         <div className="stepper">
           <form action={changeKm}>
             {hidden}
             <input type="hidden" name="delta" value="-0.5" />
-            <button className="round" type="submit" aria-label="Diminuir 0,5 km" disabled={w.km <= 1}>−</button>
+            <button className="round" type="submit" aria-label="Diminuir 0,5 km" disabled={w.km <= 1}><Icon name="minus" size={26} /></button>
           </form>
           <div className="value">
             <b>{w.km.toLocaleString("pt-BR")}</b> km
@@ -67,16 +67,16 @@ export default async function Treino({ params }: { params: Promise<{ date: strin
           <form action={changeKm}>
             {hidden}
             <input type="hidden" name="delta" value="0.5" />
-            <button className="round" type="submit" aria-label="Aumentar 0,5 km">+</button>
+            <button className="round" type="submit" aria-label="Aumentar 0,5 km"><Icon name="plus" size={26} /></button>
           </form>
         </div>
         {w.km > w.plannedKm * 1.15 && (
-          <p className="notice">Mais de 15% acima do planejado. Cuidado com o salto de carga, principalmente no calor.</p>
+          <Notice tone="warn">Mais de 15% acima do planejado. Cuidado com o salto de carga, principalmente no calor.</Notice>
         )}
       </section>
 
       <section className="card">
-        <h2>Dia</h2>
+        <SectionTitle icon="plan">Dia</SectionTitle>
         <div className="daypicker">
           {days.map((d) => {
             const sel = d === w.date;
