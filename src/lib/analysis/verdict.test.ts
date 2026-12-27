@@ -120,4 +120,36 @@ describe("feedback por regras", () => {
     });
     expect(t).toContain("Volume abaixo do planejado (3 de 4,5 km)");
   });
+
+  const splits = (paces: number[]) => ({
+    splits: paces.map((p, k) => ({ km: k + 1, distanceM: 1000, timeS: p, paceSecPerKm: p, gapSecPerKm: p, avgHr: 160, elevGainM: 0 })),
+    pattern: "constante" as const, halfDiffPct: 0, cvPct: 0, fastStart: false,
+  });
+  const ritmo = { date: "2027-03-30", type: "Ritmo de 21 km", km: 8.5, paceGoal: { km: 6, maxSecPerKm: 340 } };
+  const run = (paces: number[], planned = ritmo, over: Partial<ActivityAnalysis> = {}) =>
+    ruleBasedFeedback({ analysis: analysis([0, 600, 900, 1500, 0], { splits: splits(paces), ...over }), load: load(), planned, next, previousMisses: 1 });
+
+  it("ritmo de 21 km é julgado pelos parciais, não pela Z2", () => {
+    const ok = run([420, 400, 338, 335, 360, 336, 334, 400], ritmo, { distanceM: 8500 });
+    expect(ok.split("\n")[0]).toBe("Veredito: Estímulo atingido: 4 km no ritmo de até 5:40/km, de 6 km planejados.");
+    expect(ok).not.toContain("diminua o ritmo");
+    expect(ok).not.toContain("dois treinos seguidos");
+    expect(run([420, 338, 350, 360, 370])).toContain("Estímulo parcialmente atingido: 1 km");
+    expect(run([420, 400, 390])).toContain("Estímulo não atingido: 0 km");
+  });
+
+  it("prova: compara o tempo com 2 horas", () => {
+    const prova = { ...ritmo, type: "Prova 21 km", km: 21.1 };
+    expect(run([335], prova, { distanceM: 21300, movingTimeS: 7100 })).toContain("Objetivo atingido: 21 km em 1h58");
+    expect(run([345], prova, { distanceM: 21300, movingTimeS: 7260 })).toContain("Objetivo não atingido desta vez: 21 km em 2h01");
+  });
+
+  it("reduzir nunca aumenta um próximo treino que já é curto", () => {
+    const t = ruleBasedFeedback({
+      analysis: analysis([60, 2000, 200, 0, 0]), load: load({ status: "risco", acwr: 2 }), planned: null,
+      next: { ...next, type: "Recuperação", km: 2 }, previousMisses: 0,
+    });
+    expect(t).toContain("Recuperação, 2 km: já é curto, mantenha");
+    expect(t).not.toContain("3 km");
+  });
 });

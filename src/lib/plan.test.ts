@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { addDays, applyOverrides, buildPlan, nextWorkout, PLAN, validDays, weekFor, workoutOn } from "./plan";
+import { addDays, applyOverrides, buildPlan, DEFAULT_DAYS, nextWorkout, PLAN, validDays, weekFor, workoutOn } from "./plan";
 
 describe("plano", () => {
-  it("a partir da semana 5, treinos caem em terça, quinta e sábado", () => {
-    for (const w of PLAN.slice(4)) {
+  it("semanas 5 e 6 do plano antigo caem em terça, quinta e sábado", () => {
+    for (const w of PLAN.slice(4, 6)) {
       const days = w.workouts.map((x) => new Date(`${x.date}T12:00:00Z`).getUTCDay());
       expect(days).toEqual([2, 4, 6]);
     }
@@ -14,7 +14,7 @@ describe("plano", () => {
     expect(w.workouts.map((x) => new Date(`${x.date}T12:00:00Z`).getUTCDay())).toEqual([1, 3, 5, 6]);
     expect(w.workouts.map((x) => x.km)).toEqual([4, 5, 4, 7]);
     expect(w.workouts[2].structure).toContain("3,5 km");
-    expect(buildPlan({ easy1: 1, easy2: 3, long: 0 })[1].workouts.map((x) => x.date)).toEqual(w.workouts.map((x) => x.date));
+    expect(buildPlan(DEFAULT_DAYS, { easy1: 1, easy2: 3, long: 0 })[1].workouts.map((x) => x.date)).toEqual(w.workouts.map((x) => x.date));
   });
 
   it("semana 1 cai em quarta, quinta e sábado", () => {
@@ -27,7 +27,7 @@ describe("plano", () => {
     expect(w.workouts.map((x) => x.date)).toEqual(["2026-11-30", "2026-12-04", "2026-12-05"]);
     expect(w.workouts.map((x) => x.km)).toEqual([6.5, 6.5, 8.5]);
     expect(w.workouts[2].type).toBe("Longo");
-    expect(buildPlan({ easy1: 1, easy2: 3, long: 0 })[2].workouts.map((x) => x.date)).toEqual(w.workouts.map((x) => x.date));
+    expect(buildPlan(DEFAULT_DAYS, { easy1: 1, easy2: 3, long: 0 })[2].workouts.map((x) => x.date)).toEqual(w.workouts.map((x) => x.date));
   });
 
   it("semana 4 como foi feita: qui e sex na rua; intervalado e longo não saíram", () => {
@@ -48,17 +48,9 @@ describe("plano", () => {
   });
 
   it("intervalado vai para a outra rodagem se a primeira cair na véspera do longo", () => {
-    const w = buildPlan({ easy1: 5, easy2: 2, long: 6 })[4].workouts; // sex, ter, sáb
+    const w = buildPlan(DEFAULT_DAYS, { easy1: 5, easy2: 2, long: 6 })[4].workouts; // sex, ter, sáb
     expect(w.find((x) => x.type === "Intervalado Z3")?.date).toBe("2026-12-15");
     expect(w.find((x) => x.date === "2026-12-18")?.type).toBe("Rodagem leve");
-  });
-
-  it("volume semanal sobe no máximo ~20% entre semanas normais a partir da semana 5", () => {
-    const tot = PLAN.slice(4).map((w) => w.workouts.reduce((s, x) => s + x.km, 0));
-    expect(tot[0]).toBe(16);
-    for (let i = 1; i < tot.length; i++) {
-      if (!PLAN[4 + i].deload && !PLAN[3 + i].deload) expect(tot[i] / tot[i - 1]).toBeLessThanOrEqual(1.2);
-    }
   });
 
   it("intervalado nunca cai na véspera do longo", () => {
@@ -70,36 +62,17 @@ describe("plano", () => {
     }
   });
 
-  it("primeiro 15 km no sábado 30/01/2027", () => {
-    expect(workoutOn("2027-01-30")?.km).toBe(15);
-    expect(PLAN.flatMap((w) => w.workouts).filter((x) => x.km >= 15).length).toBe(1);
-  });
-
-  it("longo nunca cresce mais que ~25% de uma semana normal para a outra", () => {
-    const normal = PLAN.filter((w) => !w.deload).map((w) => w.workouts.find((x) => x.type.startsWith("Longo"))!.km);
-    for (let i = 1; i < normal.length - 1; i++) {
-      expect(normal[i] / normal[i - 1]).toBeLessThanOrEqual(1.26);
-    }
-  });
-
   it("encontra a semana de uma data", () => {
     expect(weekFor("2026-11-18")?.label).toContain("Semana 1");
-    expect(weekFor("2027-02-01")).toBeNull();
+    expect(weekFor("2027-06-01")).toBeNull();
   });
 
-  it("usa os dias escolhidos pelo atleta (semana 1 mantém os dias fixos)", () => {
-    const plan = buildPlan({ easy1: 1, easy2: 3, long: 0 }); // seg, qua, dom
+  it("plano antigo respeita os dias antigos (semana 1 mantém os dias fixos)", () => {
+    const plan = buildPlan(DEFAULT_DAYS, { easy1: 1, easy2: 3, long: 0 }); // seg, qua, dom
     const w2 = plan[4].workouts;
     expect(w2.map((x) => new Date(`${x.date}T12:00:00Z`).getUTCDay())).toEqual([1, 3, 0]);
     expect(w2[2].type).toBe("Longo");
     expect(plan[0].workouts.map((x) => x.date)).toEqual(PLAN[0].workouts.map((x) => x.date));
-  });
-
-  it("dias inválidos voltam ao padrão", () => {
-    expect(validDays({ easy1: 2, easy2: 2, long: 6 })).toBe(false);
-    expect(buildPlan({ easy1: 2, easy2: 2, long: 6 })[1].workouts.map((x) => x.date)).toEqual(
-      PLAN[1].workouts.map((x) => x.date),
-    );
   });
 
   it("aplica km, mudança de dia e pulo, só dentro da mesma semana", () => {
@@ -119,5 +92,68 @@ describe("plano", () => {
     const skipped = applyOverrides(PLAN, [{ plannedDate: a.plannedDate, skipped: true }]);
     expect(workoutOn(a.plannedDate, skipped)).toBeNull();
     expect(nextWorkout(a.plannedDate, skipped)?.date).toBe(b.date);
+  });
+});
+
+describe("ciclo de 21 km", () => {
+  const cycle = PLAN.filter((w) => w.start >= "2026-12-28");
+  const total = (w: (typeof PLAN)[number]) => w.workouts.reduce((s, x) => s + x.km, 0);
+  const longOf = (w: (typeof PLAN)[number]) => Math.max(...w.workouts.map((x) => x.km));
+
+  it("22 semanas seguidas, terminando na prova de 29/05/2027", () => {
+    expect(cycle).toHaveLength(22);
+    PLAN.forEach((w, i) => i && expect(w.start).toBe(addDays(PLAN[i - 1].start, 7)));
+    expect(workoutOn("2027-05-29")).toMatchObject({ type: "Prova 21 km", km: 21.1 });
+  });
+
+  it("5 corridas por semana, com descanso na segunda e na sexta", () => {
+    for (const w of cycle.slice(0, -1)) {
+      expect(w.workouts.map((x) => new Date(`${x.date}T12:00:00Z`).getUTCDay())).toEqual([2, 3, 4, 6, 0]);
+    }
+  });
+
+  it("volume nunca sobe mais de 15% de uma semana para a outra, nem depois de alívio", () => {
+    const t = cycle.map(total);
+    expect(t.slice(0, -1)).toEqual([15, 17, 19, 17, 19.5, 22, 25, 22, 25, 28, 31, 27, 31, 34, 37, 32.5, 37, 40, 42, 36, 28]);
+    for (let i = 1; i < t.length; i++) expect(t[i] / t[i - 1]).toBeLessThanOrEqual(1.15);
+  });
+
+  it("longo sobe no máximo 2 km sobre o maior já feito no ciclo", () => {
+    let max = longOf(cycle[0]);
+    for (const w of cycle.slice(1, -1)) {
+      expect(longOf(w) - max).toBeLessThanOrEqual(2);
+      max = Math.max(max, longOf(w));
+    }
+    expect(max).toBe(19);
+  });
+
+  it("qualidade só a partir da semana 5 e nunca nas de alívio", () => {
+    const hard = (w: (typeof PLAN)[number]) => w.workouts.filter((x) => /Intervalado|^Ritmo/.test(x.type)).length;
+    cycle.forEach((w, i) => expect(hard(w)).toBe(i < 4 || w.deload ? 0 : 1));
+  });
+
+  it("os km em ritmo cabem no treino", () => {
+    for (const x of cycle.flatMap((w) => w.workouts)) if (x.paceGoal) expect(x.paceGoal.km).toBeLessThan(x.km);
+  });
+
+  it("qualidade colada no longo troca de dia com uma rodagem leve", () => {
+    for (const quality of [0, 5]) {
+      const w = buildPlan({ quality, easy1: 2, easy2: 3, long: 6, recovery: 1 })[10];
+      expect(w.workouts.find((x) => x.type === "Intervalado Z3")?.date).toBe(addDays(w.start, 1));
+      expect(w.workouts).toHaveLength(5);
+    }
+  });
+
+  it("dias inválidos voltam ao padrão", () => {
+    const bad = { ...DEFAULT_DAYS, easy1: DEFAULT_DAYS.long };
+    expect(validDays(bad)).toBe(false);
+    expect(buildPlan(bad)).toEqual(PLAN);
+  });
+
+  it("mudar o km de um treino em blocos mantém a estrutura", () => {
+    const x = workoutOn("2027-03-23")!;
+    const y = workoutOn("2027-03-23", applyOverrides(PLAN, [{ plannedDate: x.plannedDate, km: 6 }]))!;
+    expect(y.km).toBe(6);
+    expect(y.structure).toBe(x.structure);
   });
 });

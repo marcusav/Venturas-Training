@@ -1,6 +1,7 @@
 import {
   analyzeActivity,
   computeLoad,
+  isQuality,
   missedTarget,
   ruleBasedFeedback,
   DEFAULT_HR_ZONES,
@@ -143,7 +144,9 @@ export async function feedbackFor(athleteId: number, activityId: number): Promis
         load,
         planned,
         next,
-        previousMisses: prevRuns.filter((r) => missedTarget(r.analysis)).length,
+        previousMisses: prevRuns.filter(
+          (r) => !isQuality(workoutOn((r.start_date_local ?? "").slice(0, 10), plan)) && missedTarget(r.analysis),
+        ).length,
       });
   await saveFeedback(activityId, text);
   const url = `${env.appUrl}/corridas/${activityId}`;

@@ -64,14 +64,16 @@ export async function resetWorkout(formData: FormData) {
 
 export async function saveTrainingDays(formData: FormData) {
   const athleteId = await requireAthleteId();
-  const days = {
+  const days5 = {
+    quality: Number(formData.get("quality")),
     easy1: Number(formData.get("easy1")),
     easy2: Number(formData.get("easy2")),
     long: Number(formData.get("long")),
+    recovery: Number(formData.get("recovery")),
   };
-  if (!validDays(days)) redirect("/ajustes?erro=dias");
+  if (!validDays(days5)) redirect("/ajustes?erro=dias");
   const prefs = await getPrefs(athleteId);
-  await savePrefs(athleteId, { ...prefs, days });
+  await savePrefs(athleteId, { ...prefs, days5 });
   revalidatePath("/", "layout");
   redirect("/ajustes?ok=dias");
 }
