@@ -271,6 +271,24 @@ div.rowbtn { cursor: default; }
 .daypicker button.sel { background: var(--accent); color: var(--accent-text); }
 .daypicker button.sel small { color: inherit; }
 .daypicker button[disabled]:not(.sel) { opacity: 0.4; cursor: default; }
+.daychooser { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.daychooser label {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60px;
+  border-radius: 16px; background: var(--surface-2); color: var(--text); cursor: pointer;
+}
+.daychooser input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.daychooser small { font-size: 0.78rem; font-weight: 600; }
+.daychooser b { font-family: var(--display); font-size: 1.3rem; line-height: 1.1; }
+.daychooser label:has(:checked) { background: var(--accent); color: var(--accent-text); }
+.daychooser label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.form p { margin: 0; }
+.weekdays summary {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; list-style: none; cursor: pointer;
+  font-size: 0.92rem; font-weight: 600; color: var(--accent);
+}
+.weekdays summary::-webkit-details-marker { display: none; }
+.weekdays[open] { padding-bottom: 12px; }
+.weekdays > p { margin: 10px 0 0; }
 .card.buttons { display: flex; flex-direction: column; gap: 10px; background: none; box-shadow: none; padding: 0; }
 .form { display: flex; flex-direction: column; gap: 12px; }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

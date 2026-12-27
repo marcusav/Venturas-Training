@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { deleteOverride, getPrefs, listOverrides, saveOverride, savePrefs } from "@/lib/db";
+import { deleteOverride, deleteOverridesBetween, getPrefs, listOverrides, saveOverride, savePrefs } from "@/lib/db";
 import { myPlan } from "@/lib/my-plan";
-import { validDays, type WorkoutOverride } from "@/lib/plan";
+import { addDays, sortDays, todayLocal, validDays, type WorkoutOverride } from "@/lib/plan";
 import { requireAthleteId } from "@/lib/session";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -62,18 +62,45 @@ export async function resetWorkout(formData: FormData) {
   done(plannedDate);
 }
 
+const sameDays = (a: number[], b: number[]) => sortDays(a).join() === sortDays(b).join();
+
+function daysFrom(formData: FormData): number[] | null {
+  const days = formData.getAll("day").map(Number);
+  return validDays(days) ? sortDays(days) : null;
+}
+
+/** Dias padrão: valem para as semanas futuras sem escolha própria. */
 export async function saveTrainingDays(formData: FormData) {
   const athleteId = await requireAthleteId();
-  const days5 = {
-    quality: Number(formData.get("quality")),
-    easy1: Number(formData.get("easy1")),
-    easy2: Number(formData.get("easy2")),
-    long: Number(formData.get("long")),
-    recovery: Number(formData.get("recovery")),
-  };
-  if (!validDays(days5)) redirect("/ajustes?erro=dias");
-  const prefs = await getPrefs(athleteId);
-  await savePrefs(athleteId, { ...prefs, days5 });
+  const days = daysFrom(formData);
+  if (!days) redirect("/ajustes?erro=dias");
+  const [prefs, { plan }] = await Promise.all([getPrefs(athleteId), myPlan(athleteId)]);
+  const today = todayLocal();
+  // Congela as semanas que já começaram, para o histórico não mudar de dia.
+  const weekDays = { ...prefs.weekDays };
+  for (const w of plan) if (w.days && w.start <= today) weekDays[w.start] ??= w.days;
+  await savePrefs(athleteId, { ...prefs, trainDays: days, weekDays });
+  // A chave dos ajustes por treino é a data original: se os dias mudam, eles deixam de valer.
+  for (const w of plan) {
+    if (w.days && !weekDays[w.start] && !sameDays(w.days, days)) {
+      await deleteOverridesBetween(athleteId, w.start, addDays(w.start, 6));
+    }
+  }
   revalidatePath("/", "layout");
   redirect("/ajustes?ok=dias");
+}
+
+/** Dias de uma semana específica. */
+export async function saveWeekDays(formData: FormData) {
+  const athleteId = await requireAthleteId();
+  const start = String(formData.get("start"));
+  const back = formData.get("back") === "/" ? "/" : "/plano";
+  const [prefs, { plan }] = await Promise.all([getPrefs(athleteId), myPlan(athleteId)]);
+  const week = plan.find((w) => w.start === start);
+  const days = daysFrom(formData);
+  if (!week?.days || !days) redirect(`${back}?erro=dias`);
+  await savePrefs(athleteId, { ...prefs, weekDays: { ...prefs.weekDays, [start]: days } });
+  if (!sameDays(week.days, days)) await deleteOverridesBetween(athleteId, start, addDays(start, 6));
+  revalidatePath("/", "layout");
+  redirect(`${back}?ok=dias`);
 }

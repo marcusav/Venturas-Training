@@ -48,10 +48,12 @@ export interface PlanWeek {
   start: string; // segunda-feira
   label: string;
   deload?: boolean;
+  /** Dias de treino da semana; ausente nas semanas de dias fixos (histórico e prova). */
+  days?: number[];
   workouts: Workout[];
 }
 
-/** Dias da semana (0 = domingo … 6 = sábado) das 5 corridas. */
+/** Dia da semana (0 = domingo … 6 = sábado) de cada treino. */
 export interface TrainingDays {
   quality: number;
   easy1: number;
@@ -60,8 +62,12 @@ export interface TrainingDays {
   recovery: number;
 }
 
-/** Descanso na segunda e na sexta (véspera do longo). */
-export const DEFAULT_DAYS: TrainingDays = { quality: 2, easy1: 3, easy2: 4, long: 6, recovery: 0 };
+/** Dias em que o atleta treina, quando não escolhe outros para a semana: seg, qua, qui, sex e sáb. */
+export const DEFAULT_DAYS: number[] = [1, 3, 4, 5, 6];
+export const RUNS_PER_WEEK = 5;
+
+/** Escolha dos dias por semana: segunda-feira (YYYY-MM-DD) → 5 dias. */
+export type WeekDays = Record<string, number[]>;
 
 /** Dias das 3 corridas do plano antigo (semanas até 21/12/2026). */
 export interface LegacyDays {
@@ -114,7 +120,31 @@ const offsetOf = (weekday: number) => (weekday + 6) % 7;
 const distinctDays = (all: number[]) =>
   all.every((x) => Number.isInteger(x) && x >= 0 && x <= 6) && new Set(all).size === all.length;
 
-export const validDays = (d: TrainingDays) => distinctDays([d.quality, d.easy1, d.easy2, d.long, d.recovery]);
+export const validDays = (days: number[]) => days.length === RUNS_PER_WEEK && distinctDays(days);
+
+/** Ordena os dias de segunda a domingo. */
+export const sortDays = (days: number[]) => [...days].sort((a, b) => offsetOf(a) - offsetOf(b));
+
+/**
+ * Distribui os treinos nos 5 dias escolhidos:
+ * - longo no sábado (senão domingo, senão o último dia);
+ * - recuperação no dia seguinte ao longo ou, se não houver, na véspera;
+ * - qualidade longe do longo, de preferência terça ou quarta;
+ * - rodagens leves nos outros dois.
+ */
+export function assignDays(chosen: number[]): TrainingDays {
+  const days = sortDays(chosen);
+  const long = [6, 0].find((d) => days.includes(d)) ?? days[days.length - 1];
+  let rest = days.filter((d) => d !== long);
+  const after = rest.find((d) => offsetOf(d) === offsetOf(long) + 1);
+  const eve = rest.find((d) => offsetOf(d) === offsetOf(long) - 1);
+  const recovery = after ?? eve ?? rest[rest.length - 1];
+  rest = rest.filter((d) => d !== recovery);
+  const near = (d: number) => Math.abs(offsetOf(d) - offsetOf(long)) === 1;
+  const quality = [2, 3, 4, 1, 5, 6, 0].find((d) => rest.includes(d) && !near(d)) ?? rest[0];
+  const [easy1, easy2] = rest.filter((d) => d !== quality);
+  return { quality, easy1, easy2, long, recovery };
+}
 
 export const validLegacyDays = (d: LegacyDays) => distinctDays([d.easy1, d.easy2, d.long]);
 
@@ -222,20 +252,8 @@ function buildWeek(t: WeekTemplate, prefs: LegacyDays): PlanWeek {
   return { start: t.start, label: t.label, deload: t.deload, workouts };
 }
 
-/**
- * Afasta o treino de qualidade do longo: se cair na véspera ou no dia seguinte, troca de dia
- * com uma das rodagens leves que não esteja colada no longo.
- */
-function spaced(d: TrainingDays): TrainingDays {
-  const near = (x: number) => (x + 1) % 7 === d.long || (d.long + 1) % 7 === x;
-  if (!near(d.quality)) return d;
-  if (!near(d.easy1)) return { ...d, quality: d.easy1, easy1: d.quality };
-  if (!near(d.easy2)) return { ...d, quality: d.easy2, easy2: d.quality };
-  return d;
-}
-
-function buildCycleWeek(t: CycleWeek, prefs: TrainingDays): PlanWeek {
-  const d = spaced(prefs);
+function buildCycleWeek(t: CycleWeek, chosen: number[]): PlanWeek {
+  const d = assignDays(chosen);
   const on = (weekday: number) => addDays(t.start, offsetOf(weekday));
   const [q, e1, e2, l, r] = t.km;
   const race = (km: number): PaceGoal => ({ km, maxSecPerKm: TARGET.racePaceMax });
@@ -261,7 +279,7 @@ function buildCycleWeek(t: CycleWeek, prefs: TrainingDays): PlanWeek {
     long,
     makeWorkout(on(d.recovery), "Recuperação", r),
   ].sort((a, b) => a.date.localeCompare(b.date));
-  return { start: t.start, label: t.label, deload: t.deload, workouts };
+  return { start: t.start, label: t.label, deload: t.deload, days: sortDays(chosen), workouts };
 }
 
 /** Planilha antiga (objetivo de saúde, 3 corridas por semana), mantida como histórico. */
@@ -366,18 +384,27 @@ const CYCLE: CycleWeek[] = [
 const RACE_WEEK: WeekTemplate = {
   start: "2027-05-24", label: "21 km · Semana 22: prova", easy1: 0, easy2: 0, long: 0,
   custom: [
-    { weekday: 2, type: "Ritmo de 21 km", km: 5, structure: ritmo(3, 1, "3×1 km", "2 min").structure, paceGoal: { km: 3, maxSecPerKm: TARGET.racePaceMax } },
-    { weekday: 3, type: "Rodagem leve", km: 3 },
-    { weekday: 4, type: "Leve + strides", km: 2 },
+    { weekday: 1, type: "Rodagem leve", km: 3 },
+    { weekday: 3, type: "Ritmo de 21 km", km: 5, structure: ritmo(3, 1, "3×1 km", "2 min").structure, paceGoal: { km: 3, maxSecPerKm: TARGET.racePaceMax } },
+    { weekday: 5, type: "Leve + strides", km: 2 },
     { weekday: 6, type: "Prova 21 km", km: 21.1, paceGoal: { km: 21, maxSecPerKm: TARGET.racePaceMax } },
   ],
 };
 
 /** Planilha com os dias escolhidos pelo atleta (sem as personalizações por treino). */
-export function buildPlan(prefs: TrainingDays = DEFAULT_DAYS, legacy: LegacyDays = LEGACY_DAYS): PlanWeek[] {
-  const p = validDays(prefs) ? prefs : DEFAULT_DAYS;
+export function buildPlan(
+  days: number[] = DEFAULT_DAYS,
+  weekDays: WeekDays = {},
+  legacy: LegacyDays = LEGACY_DAYS,
+): PlanWeek[] {
+  const base = validDays(days) ? days : DEFAULT_DAYS;
   const old = validLegacyDays(legacy) ? legacy : LEGACY_DAYS;
-  return [...TEMPLATE.map((t) => buildWeek(t, old)), ...CYCLE.map((t) => buildCycleWeek(t, p)), buildWeek(RACE_WEEK, old)];
+  const of = (start: string) => (weekDays[start] && validDays(weekDays[start]) ? weekDays[start] : base);
+  return [
+    ...TEMPLATE.map((t) => buildWeek(t, old)),
+    ...CYCLE.map((t) => buildCycleWeek(t, of(t.start))),
+    buildWeek(RACE_WEEK, old),
+  ];
 }
 
 /** Aplica as personalizações por treino (mudar km, mover dia, pular). */

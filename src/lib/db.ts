@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import { env } from "./env";
 import type { ActivityAnalysis, HrZones } from "./analysis";
-import type { LegacyDays, TrainingDays, WorkoutOverride } from "./plan";
+import type { LegacyDays, WeekDays, WorkoutOverride } from "./plan";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -162,8 +162,10 @@ export function ensurePersonalization(): Promise<void> {
 export interface AthletePrefs {
   /** Dias do plano antigo (3 corridas), só para o histórico. */
   days?: LegacyDays;
-  /** Dias do plano atual (5 corridas). */
-  days5?: TrainingDays;
+  /** Dias padrão do plano atual (5 dias da semana, 0 = domingo). */
+  trainDays?: number[];
+  /** Dias escolhidos para uma semana específica. */
+  weekDays?: WeekDays;
 }
 
 export async function getPrefs(athleteId: number): Promise<AthletePrefs> {
@@ -205,4 +207,12 @@ export async function saveOverride(athleteId: number, o: WorkoutOverride) {
 export async function deleteOverride(athleteId: number, plannedDate: string) {
   await ensurePersonalization();
   await sql()`delete from workout_overrides where athlete_id = ${athleteId} and planned_date = ${plannedDate}`;
+}
+
+/** Apaga os ajustes por treino de um intervalo de datas (inclusive). */
+export async function deleteOverridesBetween(athleteId: number, from: string, to: string) {
+  await ensurePersonalization();
+  await sql()`
+    delete from workout_overrides
+    where athlete_id = ${athleteId} and planned_date between ${from} and ${to}`;
 }
