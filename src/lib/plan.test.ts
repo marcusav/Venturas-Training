@@ -112,9 +112,16 @@ describe("ciclo de 21 km", () => {
     }
   });
 
+  it("nenhuma corrida menor que 5 km e semana 1 só com rodagens de 5 km", () => {
+    for (const x of cycle.flatMap((w) => w.workouts)) expect(x.km).toBeGreaterThanOrEqual(5);
+    expect(cycle[0].workouts.map((x) => [x.date, x.km])).toEqual([
+      ["2026-12-28", 5], ["2026-12-30", 5], ["2026-12-31", 5], ["2027-01-01", 5], ["2027-01-02", 5],
+    ]);
+  });
+
   it("volume nunca sobe mais de 15% de uma semana para a outra, nem depois de alívio", () => {
     const t = cycle.map(total);
-    expect(t.slice(0, -1)).toEqual([15, 17, 19, 17, 19.5, 22, 25, 22, 25, 28, 31, 27, 31, 34, 37, 32.5, 37, 40, 42, 36, 28]);
+    expect(t.slice(0, -1)).toEqual([25, 26, 28, 26, 29.5, 32, 35, 30, 34, 37, 38, 33, 37.5, 40.5, 43, 36, 41, 44, 42, 36, 30]);
     for (let i = 1; i < t.length; i++) expect(t[i] / t[i - 1]).toBeLessThanOrEqual(1.15);
   });
 

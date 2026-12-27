@@ -28,7 +28,7 @@ const analysis = (zones: number[], over: Partial<ActivityAnalysis> = {}): Activi
   ...over,
 });
 
-const next = { date: "2026-11-18", type: "Rodagem leve", km: 4.5, structure: "3 km contínuo" };
+const next = { date: "2026-11-18", type: "Rodagem leve", km: 7, structure: "5,5 km contínuo" };
 
 describe("feedback por regras", () => {
   it("Z2 cumprida", () => {
@@ -57,7 +57,7 @@ describe("feedback por regras", () => {
     });
     expect(t).toMatch(/^Veredito: Estímulo não atingido: 83% do tempo acima da Z2/);
     expect(t).toContain("Desacoplamento de 11,3%");
-    expect(t).toContain("reduza para 3,5 km");
+    expect(t).toContain("reduza para 5,5 km");
   });
 
   it("dois treinos seguidos acima da zona reduzem o próximo", () => {
@@ -107,7 +107,7 @@ describe("feedback por regras", () => {
       next: intervalado,
       previousMisses: 1,
     });
-    expect(t).toContain("troque por rodagem leve de 4 km");
+    expect(t).toContain("troque por rodagem leve de 5 km");
   });
 
   it("volume abaixo do planejado", () => {
@@ -147,9 +147,9 @@ describe("feedback por regras", () => {
   it("reduzir nunca aumenta um próximo treino que já é curto", () => {
     const t = ruleBasedFeedback({
       analysis: analysis([60, 2000, 200, 0, 0]), load: load({ status: "risco", acwr: 2 }), planned: null,
-      next: { ...next, type: "Recuperação", km: 2 }, previousMisses: 0,
+      next: { ...next, type: "Recuperação", km: 5 }, previousMisses: 0,
     });
-    expect(t).toContain("Recuperação, 2 km: já é curto, mantenha");
-    expect(t).not.toContain("3 km");
+    expect(t).toContain("Recuperação, 5 km: já é curto");
+    expect(t).not.toContain("reduza");
   });
 });

@@ -4,7 +4,7 @@
  */
 
 export const ATHLETE_GOAL =
-  "21 km em menos de 2 horas (média abaixo de 5:41/km), com 5 corridas por semana. Data de referência: sábado 29/05/2027 (21K da Maratona do Rio).";
+  "21 km em menos de 2 horas (média abaixo de 5:41/km), com 5 corridas por semana de pelo menos 5 km. Data de referência: sábado 29/05/2027 (21K da Maratona do Rio).";
 
 export const TARGET = {
   z2HrMax: 145,
@@ -346,47 +346,47 @@ const ritmo = (paceKm: number, warmupKm: number, blocks: string, rest?: string) 
 
 /**
  * Ciclo de 21 km sub-2h (criado em 27/12/2026): 22 semanas, 5 corridas por semana.
- * - Recomeça em 15 km porque o atleta vem de 16 dias sem correr.
- * - O volume nunca sobe mais de 15% de uma semana para a outra, nem depois de alívio.
+ * - Nenhuma corrida menor que 5 km e 5 corridas já na semana 1: escolha do atleta, que vem de
+ *   16 dias sem correr. Para compensar o salto, as semanas 1 a 4 são só Z2 e ficam entre 25 e 28 km.
+ * - Depois da semana 1, o volume nunca sobe mais de 15% de uma semana para a outra, nem depois de alívio.
  * - Um treino de qualidade por semana, longe do longo: Z3 a partir da semana 5, ritmo de 21 km
  *   a partir da 13. Semanas de alívio não têm treino de qualidade.
- * - Pico de 42 km (o ciclo da meia de 2026 chegou a ~41 km).
+ * - Pico de 44 km (o ciclo da meia de 2026 chegou a ~41 km).
  */
 const CYCLE: CycleWeek[] = [
   // Base: tudo em Z2.
-  { start: "2026-12-28", label: "21 km · Semana 1: retomada", km: [3, 2.5, 3, 4.5, 2] },
-  { start: "2027-01-04", label: "21 km · Semana 2: base", km: [3, 3, 3.5, 5.5, 2], strides: true },
-  { start: "2027-01-11", label: "21 km · Semana 3: base", km: [3.5, 3, 3.5, 6.5, 2.5], strides: true },
-  { start: "2027-01-18", label: "21 km · Semana 4: alívio", km: [3, 3, 3, 6, 2], deload: true },
+  { start: "2026-12-28", label: "21 km · Semana 1: retomada", km: [5, 5, 5, 5, 5] },
+  { start: "2027-01-04", label: "21 km · Semana 2: base", km: [5, 5, 5, 6, 5] },
+  { start: "2027-01-11", label: "21 km · Semana 3: base", km: [5, 5, 5, 8, 5], strides: true },
+  { start: "2027-01-18", label: "21 km · Semana 4: alívio", km: [5, 5, 5, 6, 5], deload: true },
   // Z3: blocos cada vez mais longos.
-  { start: "2027-01-25", label: "21 km · Semana 5: primeiro intervalado", km: [4.5, 3, 3, 7, 2], quality: z3("3×4 min", "2 min") },
-  { start: "2027-02-01", label: "21 km · Semana 6", km: [5, 3, 3.5, 8.5, 2], quality: z3("4×4 min", "2 min") },
-  { start: "2027-02-08", label: "21 km · Semana 7: longo de 10 km", km: [5.5, 3.5, 3.5, 10, 2.5], quality: z3("4×5 min", "2 min") },
-  { start: "2027-02-15", label: "21 km · Semana 8: alívio", km: [4.5, 3.5, 4, 8, 2], deload: true, strides: true },
-  { start: "2027-02-22", label: "21 km · Semana 9", km: [5.5, 3.5, 3.5, 10, 2.5], quality: z3("2×10 min", "3 min") },
-  { start: "2027-03-01", label: "21 km · Semana 10", km: [7, 3.5, 3, 12, 2.5], quality: z3("3×10 min", "3 min") },
-  { start: "2027-03-08", label: "21 km · Semana 11", km: [7, 4, 4, 13.5, 2.5], quality: z3("2×15 min", "3 min") },
-  { start: "2027-03-15", label: "21 km · Semana 12: alívio", km: [5, 4.5, 4.5, 11, 2], deload: true, strides: true },
+  { start: "2027-01-25", label: "21 km · Semana 5: primeiro intervalado", km: [5.5, 5, 5, 9, 5], quality: z3("3×4 min", "2 min") },
+  { start: "2027-02-01", label: "21 km · Semana 6", km: [6, 5, 5, 11, 5], quality: z3("4×4 min", "2 min") },
+  { start: "2027-02-08", label: "21 km · Semana 7", km: [6, 5.5, 5.5, 13, 5], quality: z3("4×5 min", "2 min") },
+  { start: "2027-02-15", label: "21 km · Semana 8: alívio", km: [5, 5, 5, 10, 5], deload: true, strides: true },
+  { start: "2027-02-22", label: "21 km · Semana 9", km: [6, 5, 5, 13, 5], quality: z3("2×10 min", "3 min") },
+  { start: "2027-03-01", label: "21 km · Semana 10: primeiro 15 km", km: [7, 5, 5, 15, 5], quality: z3("3×10 min", "3 min") },
+  { start: "2027-03-08", label: "21 km · Semana 11", km: [7, 5.5, 5.5, 15, 5], quality: z3("2×15 min", "3 min") },
+  { start: "2027-03-15", label: "21 km · Semana 12: alívio", km: [5, 5, 5, 13, 5], deload: true, strides: true },
   // Ritmo de 21 km.
-  { start: "2027-03-22", label: "21 km · Semana 13: ritmo de prova", km: [7.5, 3.5, 3.5, 14, 2.5], quality: ritmo(4.5, 2, "3×1,5 km", "2 min") },
-  { start: "2027-03-29", label: "21 km · Semana 14: primeiro 15 km", km: [8.5, 4, 4, 15, 2.5], quality: ritmo(6, 1.5, "3×2 km", "2 min") },
-  { start: "2027-04-05", label: "21 km · Semana 15", km: [9, 4.5, 4, 16.5, 3], quality: ritmo(6, 2, "2×3 km", "3 min"), longPaceKm: 3 },
-  { start: "2027-04-12", label: "21 km · Semana 16: alívio e teste de 10 km", km: [6.5, 5, 5, 13, 3], deload: true, test: true },
-  { start: "2027-04-19", label: "21 km · Semana 17", km: [10, 4, 3, 17, 3], quality: ritmo(7, 2, "2×3,5 km", "3 min") },
-  { start: "2027-04-26", label: "21 km · Semana 18", km: [10, 5, 4, 18, 3], quality: ritmo(8, 1.5, "2×4 km", "3 min"), longPaceKm: 4 },
-  { start: "2027-05-03", label: "21 km · Semana 19: pico", km: [10, 5.5, 4.5, 19, 3], quality: ritmo(7, 2, "7 km contínuos") },
+  { start: "2027-03-22", label: "21 km · Semana 13: ritmo de prova", km: [7, 5, 5, 15.5, 5], quality: ritmo(4.5, 1.5, "3×1,5 km", "2 min") },
+  { start: "2027-03-29", label: "21 km · Semana 14", km: [8.5, 5, 5, 17, 5], quality: ritmo(6, 1.5, "3×2 km", "2 min"), longPaceKm: 3 },
+  { start: "2027-04-05", label: "21 km · Semana 15", km: [9, 5, 5, 19, 5], quality: ritmo(6, 2, "2×3 km", "3 min") },
+  { start: "2027-04-12", label: "21 km · Semana 16: alívio e teste de 10 km", km: [6, 6, 6, 13, 5], deload: true, test: true },
+  { start: "2027-04-19", label: "21 km · Semana 17", km: [10, 5, 5, 16, 5], quality: ritmo(7, 2, "2×3,5 km", "3 min"), longPaceKm: 4 },
+  { start: "2027-04-26", label: "21 km · Semana 18: pico", km: [10, 5, 5, 19, 5], quality: ritmo(8, 1.5, "2×4 km", "3 min") },
+  { start: "2027-05-03", label: "21 km · Semana 19", km: [10, 5, 5, 17, 5], quality: ritmo(7, 2, "7 km contínuos") },
   // Polimento.
-  { start: "2027-05-10", label: "21 km · Semana 20: polimento", km: [9, 5, 5, 14, 3], quality: ritmo(6, 2, "3×2 km", "2 min") },
-  { start: "2027-05-17", label: "21 km · Semana 21: polimento", km: [7, 4, 4, 10, 3], quality: ritmo(4, 2, "2×2 km", "2 min") },
+  { start: "2027-05-10", label: "21 km · Semana 20: polimento", km: [9, 5, 5, 12, 5], quality: ritmo(6, 2, "3×2 km", "2 min") },
+  { start: "2027-05-17", label: "21 km · Semana 21: polimento", km: [7, 5, 5, 8, 5], quality: ritmo(4, 2, "2×2 km", "2 min") },
 ];
 
 /** Semana da prova: dias fixos, porque a data é da prova. */
 const RACE_WEEK: WeekTemplate = {
   start: "2027-05-24", label: "21 km · Semana 22: prova", easy1: 0, easy2: 0, long: 0,
   custom: [
-    { weekday: 1, type: "Rodagem leve", km: 3 },
+    { weekday: 1, type: "Rodagem leve", km: 5 },
     { weekday: 3, type: "Ritmo de 21 km", km: 5, structure: ritmo(3, 1, "3×1 km", "2 min").structure, paceGoal: { km: 3, maxSecPerKm: TARGET.racePaceMax } },
-    { weekday: 5, type: "Leve + strides", km: 2 },
     { weekday: 6, type: "Prova 21 km", km: 21.1, paceGoal: { km: 21, maxSecPerKm: TARGET.racePaceMax } },
   ],
 };

@@ -26,6 +26,7 @@ Regras:
 - Ajuste dinâmico: se houver fadiga excessiva, ou se os dados indicarem que os 2 últimos treinos falharam o alvo, reduza o volume ou a intensidade do próximo treino e diga quanto.
 - Intervalado Z3 (tiros de 146–159 bpm): o estímulo é atingido se os tiros ficaram em Z3 sem muito tempo em Z4 ou acima. Não julgue deriva nem splits como num treino contínuo. Na esteira o pace do relógio é estimado: julgue pela FC. Se for reduzir, troque o intervalado por rodagem leve em Z2.
 - Treinos com ritmo de 21 km (blocos a 5:30–5:40/km, FC até 174), teste de 10 km e prova: julgue pelos parciais no ritmo-alvo; Z3 e Z4 são esperadas nesses trechos. Não julgue deriva. Se for reduzir, troque por rodagem leve em Z2.
+- Nunca sugira corrida menor que 5 km (regra do atleta): se ainda precisar reduzir, sugira bem leve ou descanso.
 - O objetivo é correr 21 km em menos de 2 horas com consistência; nunca incentive forçar com dor.
 - No máximo 180 palavras.`;
 
