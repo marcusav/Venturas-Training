@@ -42,6 +42,9 @@ export function isQuality(p: PlannedLite | null): boolean {
   return Boolean(p && (isInterval(p) || p.paceGoal));
 }
 
+/** Menor corrida que faz sentido para o atleta (km). */
+const MIN_RUN_KM = 5;
+
 /** Folga no pace por km: os blocos não começam junto com os parciais de 1 km. */
 const PACE_SLACK_S = 5;
 
@@ -172,11 +175,11 @@ export function ruleBasedFeedback(i: VerdictInput): string {
   } else {
     const base = `${i.next.type}, ${kmBR(i.next.km)} km`;
     if (loadRisk || fatigue || twoMisses) {
-      // Piso de 3 km, mas nunca acima do que já estava planejado.
-      const reduced = Math.min(i.next.km, Math.max(3, Math.round(i.next.km * 0.8 * 2) / 2));
+      // Piso de MIN_RUN_KM, mas nunca acima do que já estava planejado.
+      const reduced = Math.min(i.next.km, Math.max(MIN_RUN_KM, Math.round(i.next.km * 0.8 * 2) / 2));
       const why = loadRisk ? "carga alta" : twoMisses ? "dois treinos seguidos acima da zona" : "sinais de fadiga";
       nextText = reduced === i.next.km && !isQuality(i.next)
-        ? `${base}: já é curto, mantenha, mas bem leve por causa de ${why}. Tudo em Z2 (FC ≤145).`
+        ? `${base}: já é curto. Faça bem leve por causa de ${why}, tudo em Z2 (FC ≤145), ou descanse se as pernas estiverem pesadas.`
         : isQuality(i.next)
         ? `${base} → troque por rodagem leve de ${kmBR(reduced)} km por causa de ${why}. Tudo em Z2 (FC ≤145), sem tiros nem ritmo forte.`
         : `${base} → reduza para ${kmBR(reduced)} km por causa de ${why}. Tudo em Z2 (FC ≤145), sem pressa.`;
