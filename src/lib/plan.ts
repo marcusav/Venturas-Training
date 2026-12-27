@@ -4,7 +4,7 @@
  */
 
 export const ATHLETE_GOAL =
-  "Saúde e conseguir fazer 1 longo de 15 km por mês. Sem prova-alvo. 3 corridas/semana, longo no sábado (dias ajustáveis no app).";
+  "21 km em menos de 2 horas (média abaixo de 5:41/km), com 5 corridas por semana. Data de referência: sábado 29/05/2027 (21K da Maratona do Rio).";
 
 export const TARGET = {
   z2HrMax: 145,
@@ -12,10 +12,22 @@ export const TARGET = {
   /** Z3 (tiros do intervalado), zonas do Strava. */
   z3HrMin: 146,
   z3HrMax: 159,
-  note: "A FC manda, não o pace. Em Z2 o pace é livre (provavelmente 6:50–7:20/km no calor do Rio).",
+  /**
+   * Ritmo de 21 km (s/km). O limite para 2h é 5:41/km; a faixa fica abaixo porque o GPS costuma
+   * medir a mais: na meia de 06/06/2026 o Strava marcou 21,7 km.
+   */
+  racePaceMin: 330,
+  racePaceMax: 340,
+  note: "Nos treinos leves quem manda é a FC (até 145), não o pace. O pace só vale nos blocos de ritmo de 21 km: 5:30–5:40/km.",
 };
 
-export type WorkoutType = "Rodagem leve" | "Leve + strides" | "Intervalado Z3" | "Longo" | "Longo 15 km";
+export type WorkoutType = "Rodagem leve" | "Leve + strides" | "Intervalado Z3" | "Longo" | "Longo 15 km" | "Recuperação" | "Ritmo de 21 km" | "Longo com ritmo" | "Teste 10 km" | "Prova 21 km";
+
+/** Trecho do treino com pace-alvo: quantos km e o pace máximo (s/km). */
+export interface PaceGoal {
+  km: number;
+  maxSecPerKm: number;
+}
 
 export interface Workout {
   date: string; // YYYY-MM-DD (horário local)
@@ -23,6 +35,8 @@ export interface Workout {
   km: number;
   structure: string;
   target: string;
+  /** Só nos treinos com trecho em ritmo (ritmo de 21 km, teste e prova). */
+  paceGoal?: PaceGoal;
   /** Data original da planilha (chave das personalizações). */
   plannedDate: string;
   /** Km original da planilha. */
@@ -37,14 +51,26 @@ export interface PlanWeek {
   workouts: Workout[];
 }
 
-/** Dias da semana (0 = domingo … 6 = sábado) das 3 corridas. */
+/** Dias da semana (0 = domingo … 6 = sábado) das 5 corridas. */
 export interface TrainingDays {
+  quality: number;
+  easy1: number;
+  easy2: number;
+  long: number;
+  recovery: number;
+}
+
+/** Descanso na segunda e na sexta (véspera do longo). */
+export const DEFAULT_DAYS: TrainingDays = { quality: 2, easy1: 3, easy2: 4, long: 6, recovery: 0 };
+
+/** Dias das 3 corridas do plano antigo (semanas até 21/12/2026). */
+export interface LegacyDays {
   easy1: number;
   easy2: number;
   long: number;
 }
 
-export const DEFAULT_DAYS: TrainingDays = { easy1: 2, easy2: 4, long: 6 };
+export const LEGACY_DAYS: LegacyDays = { easy1: 2, easy2: 4, long: 6 };
 
 export const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
@@ -64,6 +90,10 @@ const Z3_TIROS = `Tiros em Z3: FC ${TARGET.z3HrMin}–${TARGET.z3HrMax} bpm; aqu
 function targetFor(type: WorkoutType): string {
   if (type === "Leve + strides") return `${Z2}; strides sem forçar`;
   if (type === "Intervalado Z3") return Z3_TIROS;
+  if (type === "Ritmo de 21 km") return `Blocos a 5:30–5:40/km (FC até 174); aquecimento, trote e final em Z2 (até ${TARGET.z2HrMax})`;
+  if (type === "Longo com ritmo") return `${Z2}; trecho final a 5:30–5:40/km (FC até 174)`;
+  if (type === "Teste 10 km") return "10 km em até 54:20 (5:26/km), ritmo constante";
+  if (type === "Prova 21 km") return "Menos de 2 horas: 5:30–5:40/km no relógio";
   return Z2;
 }
 
@@ -81,10 +111,15 @@ export function weekdayOf(iso: string): number {
 /** Deslocamento a partir da segunda-feira (segunda = 0 … domingo = 6). */
 const offsetOf = (weekday: number) => (weekday + 6) % 7;
 
-export function validDays(d: TrainingDays): boolean {
-  const all = [d.easy1, d.easy2, d.long];
-  return all.every((x) => Number.isInteger(x) && x >= 0 && x <= 6) && new Set(all).size === 3;
-}
+const distinctDays = (all: number[]) =>
+  all.every((x) => Number.isInteger(x) && x >= 0 && x <= 6) && new Set(all).size === all.length;
+
+export const validDays = (d: TrainingDays) => distinctDays([d.quality, d.easy1, d.easy2, d.long, d.recovery]);
+
+export const validLegacyDays = (d: LegacyDays) => distinctDays([d.easy1, d.easy2, d.long]);
+
+/** Treino com estrutura própria (blocos): mudar o km não reescreve a estrutura. */
+const hasBlocks = (type: WorkoutType) => type === "Intervalado Z3" || ["Ritmo de 21 km", "Longo com ritmo", "Teste 10 km", "Prova 21 km"].includes(type);
 
 export function structureFor(type: WorkoutType, km: number): string {
   switch (type) {
@@ -98,9 +133,36 @@ export function structureFor(type: WorkoutType, km: number): string {
       return `10 min aquecimento em Z2 (FC até ${TARGET.z2HrMax}), 3×4 min em Z3 (FC ${TARGET.z3HrMin}–${TARGET.z3HrMax}) com 2 min de trote entre os tiros, 5 min desaquecimento. ~30 min no total. Se a FC passar de ${TARGET.z3HrMax}, diminua a velocidade`;
     case "Longo 15 km":
       return "Tudo em Z2. Hidratação a cada 20–25 min. Caminhe 30 s se a FC passar de 145";
+    case "Recuperação":
+      return "Trote bem solto, o mais leve da semana. Se as pernas estiverem pesadas, troque por caminhada";
+    case "Ritmo de 21 km":
+      return "Aquecimento em Z2, blocos a 5:30–5:40/km, final solto";
+    case "Longo com ritmo":
+      return "Começo em Z2, trecho final a 5:30–5:40/km";
+    case "Teste 10 km":
+      return "2 km de aquecimento, 10 km no melhor ritmo constante, 1 km solto";
+    case "Prova 21 km":
+      return "Primeiros 3 km a 5:40, depois 5:30–5:40/km. Só acelere no fim";
     case "Longo":
       return "Tudo em Z2. Caminhe 30 s se a FC passar de 145. Saia cedo por causa do calor";
   }
+}
+
+/** Semana do ciclo de 21 km: 5 corridas nos dias escolhidos no app. */
+interface CycleWeek {
+  start: string;
+  label: string;
+  deload?: boolean;
+  /** km de cada treino: qualidade, leve 1, leve 2, longo, recuperação. */
+  km: [number, number, number, number, number];
+  /** Treino de qualidade; sem isto, é rodagem leve. */
+  quality?: { type: "Intervalado Z3" | "Ritmo de 21 km"; structure: string; paceKm?: number };
+  /** Km finais do longo em ritmo de 21 km. */
+  longPaceKm?: number;
+  /** Troca o longo pelo teste de 10 km. */
+  test?: boolean;
+  /** Strides na 2ª rodagem leve. */
+  strides?: boolean;
 }
 
 interface WeekTemplate {
@@ -111,14 +173,14 @@ interface WeekTemplate {
   long: number;
   deload?: boolean;
   /** Dias fixos só desta semana (sobrepõe a preferência). */
-  days?: TrainingDays;
+  days?: LegacyDays;
   /**
    * Estrutura do intervalado da semana. Se definida, uma das rodagens vira "Intervalado Z3"
    * (a 1ª; a 2ª se a 1ª cair na véspera do longo), mantendo os dias escolhidos no app.
    */
   interval?: string;
   /** Treinos fixos só desta semana (substitui easy1/easy2/long e os dias). */
-  custom?: { weekday: number; type: WorkoutType; km: number; structure?: string }[];
+  custom?: { weekday: number; type: WorkoutType; km: number; structure?: string; paceGoal?: PaceGoal }[];
 }
 
 function makeWorkout(date: string, type: WorkoutType, km: number): Workout {
@@ -133,12 +195,12 @@ function makeWorkout(date: string, type: WorkoutType, km: number): Workout {
   };
 }
 
-function buildWeek(t: WeekTemplate, prefs: TrainingDays): PlanWeek {
+function buildWeek(t: WeekTemplate, prefs: LegacyDays): PlanWeek {
   if (t.custom) {
     const workouts = t.custom
       .map((c) => {
         const w = makeWorkout(addDays(t.start, offsetOf(c.weekday)), c.type, c.km);
-        return c.structure ? { ...w, structure: c.structure } : w;
+        return { ...w, structure: c.structure ?? w.structure, ...(c.paceGoal && { paceGoal: c.paceGoal }) };
       })
       .sort((a, b) => a.date.localeCompare(b.date));
     return { start: t.start, label: t.label, deload: t.deload, workouts };
@@ -160,6 +222,49 @@ function buildWeek(t: WeekTemplate, prefs: TrainingDays): PlanWeek {
   return { start: t.start, label: t.label, deload: t.deload, workouts };
 }
 
+/**
+ * Afasta o treino de qualidade do longo: se cair na véspera ou no dia seguinte, troca de dia
+ * com uma das rodagens leves que não esteja colada no longo.
+ */
+function spaced(d: TrainingDays): TrainingDays {
+  const near = (x: number) => (x + 1) % 7 === d.long || (d.long + 1) % 7 === x;
+  if (!near(d.quality)) return d;
+  if (!near(d.easy1)) return { ...d, quality: d.easy1, easy1: d.quality };
+  if (!near(d.easy2)) return { ...d, quality: d.easy2, easy2: d.quality };
+  return d;
+}
+
+function buildCycleWeek(t: CycleWeek, prefs: TrainingDays): PlanWeek {
+  const d = spaced(prefs);
+  const on = (weekday: number) => addDays(t.start, offsetOf(weekday));
+  const [q, e1, e2, l, r] = t.km;
+  const race = (km: number): PaceGoal => ({ km, maxSecPerKm: TARGET.racePaceMax });
+
+  let quality = makeWorkout(on(d.quality), t.quality?.type ?? "Rodagem leve", q);
+  if (t.quality) quality = { ...quality, structure: t.quality.structure };
+  if (t.quality?.paceKm) quality.paceGoal = race(t.quality.paceKm);
+
+  let long = makeWorkout(on(d.long), l === 15 ? "Longo 15 km" : "Longo", l);
+  if (t.test) long = { ...makeWorkout(long.date, "Teste 10 km", l), paceGoal: { km: 10, maxSecPerKm: 326 } };
+  if (t.longPaceKm) {
+    long = {
+      ...makeWorkout(long.date, "Longo com ritmo", l),
+      structure: `${br(l - t.longPaceKm)} km em Z2, depois ${br(t.longPaceKm)} km a 5:30–5:40/km. Se a FC já estiver acima de 159 antes do trecho final, termine em Z2`,
+      paceGoal: race(t.longPaceKm),
+    };
+  }
+
+  const workouts = [
+    quality,
+    makeWorkout(on(d.easy1), "Rodagem leve", e1),
+    makeWorkout(on(d.easy2), t.strides ? "Leve + strides" : "Rodagem leve", e2),
+    long,
+    makeWorkout(on(d.recovery), "Recuperação", r),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+  return { start: t.start, label: t.label, deload: t.deload, workouts };
+}
+
+/** Planilha antiga (objetivo de saúde, 3 corridas por semana), mantida como histórico. */
 const TEMPLATE: WeekTemplate[] = [
   // Semana 1 excepcional: quarta, quinta e sábado.
   { start: "2026-11-16", label: "Semana 1: retomada", easy1: 4.5, easy2: 5, long: 6, days: { easy1: 3, easy2: 4, long: 6 } },
@@ -207,23 +312,72 @@ const TEMPLATE: WeekTemplate[] = [
     start: "2026-12-21", label: "Semana 6", easy1: 5, easy2: 4.5, long: 9.5,
     interval: "10 min aquecimento em Z2, 4×4 min em Z3 (FC 146–159) com 2 min de trote, 5 min desaquecimento. Só se a FC dos tiros da semana 5 ficou até 159; senão repita 3×4",
   },
-  { start: "2026-12-28", label: "Semana 7: alívio", easy1: 4.5, easy2: 4, long: 8, deload: true },
-  {
-    start: "2027-01-04", label: "Semana 8", easy1: 5, easy2: 5, long: 11,
-    interval: "10 min aquecimento em Z2, 4×5 min em Z3 (FC 146–159) com 2 min de trote, 5 min desaquecimento",
-  },
-  {
-    start: "2027-01-11", label: "Semana 9", easy1: 5.5, easy2: 5.5, long: 12.5,
-    interval: "10 min aquecimento em Z2, 2×10 min em Z3 (FC 146–159) com 3 min de trote, 5 min desaquecimento",
-  },
-  { start: "2027-01-18", label: "Semana 10: alívio", easy1: 4.5, easy2: 4.5, long: 9, deload: true },
-  { start: "2027-01-25", label: "Semana 11: primeiro 15 km", easy1: 4, easy2: 4, long: 15 },
+  // Nas semanas de 14/12 e 21/12 não há corridas no Strava (última: 11/12, 7 km).
 ];
 
+const z3 = (blocks: string, rest: string) => ({
+  type: "Intervalado Z3" as const,
+  structure: `10 min aquecimento em Z2 (FC até 145), ${blocks} em Z3 (FC 146–159) com ${rest} de trote, 5 min solto`,
+});
+
+const ritmo = (paceKm: number, warmupKm: number, blocks: string, rest?: string) => ({
+  type: "Ritmo de 21 km" as const,
+  structure: `${br(warmupKm)} km aquecimento em Z2, ${blocks} a 5:30–5:40/km${rest ? ` com ${rest} de trote entre os blocos` : ""}, final solto`,
+  paceKm,
+});
+
+/**
+ * Ciclo de 21 km sub-2h (criado em 27/12/2026): 22 semanas, 5 corridas por semana.
+ * - Recomeça em 15 km porque o atleta vem de 16 dias sem correr.
+ * - O volume nunca sobe mais de 15% de uma semana para a outra, nem depois de alívio.
+ * - Um treino de qualidade por semana, longe do longo: Z3 a partir da semana 5, ritmo de 21 km
+ *   a partir da 13. Semanas de alívio não têm treino de qualidade.
+ * - Pico de 42 km (o ciclo da meia de 2026 chegou a ~41 km).
+ */
+const CYCLE: CycleWeek[] = [
+  // Base: tudo em Z2.
+  { start: "2026-12-28", label: "21 km · Semana 1: retomada", km: [3, 2.5, 3, 4.5, 2] },
+  { start: "2027-01-04", label: "21 km · Semana 2: base", km: [3, 3, 3.5, 5.5, 2], strides: true },
+  { start: "2027-01-11", label: "21 km · Semana 3: base", km: [3.5, 3, 3.5, 6.5, 2.5], strides: true },
+  { start: "2027-01-18", label: "21 km · Semana 4: alívio", km: [3, 3, 3, 6, 2], deload: true },
+  // Z3: blocos cada vez mais longos.
+  { start: "2027-01-25", label: "21 km · Semana 5: primeiro intervalado", km: [4.5, 3, 3, 7, 2], quality: z3("3×4 min", "2 min") },
+  { start: "2027-02-01", label: "21 km · Semana 6", km: [5, 3, 3.5, 8.5, 2], quality: z3("4×4 min", "2 min") },
+  { start: "2027-02-08", label: "21 km · Semana 7: longo de 10 km", km: [5.5, 3.5, 3.5, 10, 2.5], quality: z3("4×5 min", "2 min") },
+  { start: "2027-02-15", label: "21 km · Semana 8: alívio", km: [4.5, 3.5, 4, 8, 2], deload: true, strides: true },
+  { start: "2027-02-22", label: "21 km · Semana 9", km: [5.5, 3.5, 3.5, 10, 2.5], quality: z3("2×10 min", "3 min") },
+  { start: "2027-03-01", label: "21 km · Semana 10", km: [7, 3.5, 3, 12, 2.5], quality: z3("3×10 min", "3 min") },
+  { start: "2027-03-08", label: "21 km · Semana 11", km: [7, 4, 4, 13.5, 2.5], quality: z3("2×15 min", "3 min") },
+  { start: "2027-03-15", label: "21 km · Semana 12: alívio", km: [5, 4.5, 4.5, 11, 2], deload: true, strides: true },
+  // Ritmo de 21 km.
+  { start: "2027-03-22", label: "21 km · Semana 13: ritmo de prova", km: [7.5, 3.5, 3.5, 14, 2.5], quality: ritmo(4.5, 2, "3×1,5 km", "2 min") },
+  { start: "2027-03-29", label: "21 km · Semana 14: primeiro 15 km", km: [8.5, 4, 4, 15, 2.5], quality: ritmo(6, 1.5, "3×2 km", "2 min") },
+  { start: "2027-04-05", label: "21 km · Semana 15", km: [9, 4.5, 4, 16.5, 3], quality: ritmo(6, 2, "2×3 km", "3 min"), longPaceKm: 3 },
+  { start: "2027-04-12", label: "21 km · Semana 16: alívio e teste de 10 km", km: [6.5, 5, 5, 13, 3], deload: true, test: true },
+  { start: "2027-04-19", label: "21 km · Semana 17", km: [10, 4, 3, 17, 3], quality: ritmo(7, 2, "2×3,5 km", "3 min") },
+  { start: "2027-04-26", label: "21 km · Semana 18", km: [10, 5, 4, 18, 3], quality: ritmo(8, 1.5, "2×4 km", "3 min"), longPaceKm: 4 },
+  { start: "2027-05-03", label: "21 km · Semana 19: pico", km: [10, 5.5, 4.5, 19, 3], quality: ritmo(7, 2, "7 km contínuos") },
+  // Polimento.
+  { start: "2027-05-10", label: "21 km · Semana 20: polimento", km: [9, 5, 5, 14, 3], quality: ritmo(6, 2, "3×2 km", "2 min") },
+  { start: "2027-05-17", label: "21 km · Semana 21: polimento", km: [7, 4, 4, 10, 3], quality: ritmo(4, 2, "2×2 km", "2 min") },
+];
+
+/** Semana da prova: dias fixos, porque a data é da prova. */
+const RACE_WEEK: WeekTemplate = {
+  start: "2027-05-24", label: "21 km · Semana 22: prova", easy1: 0, easy2: 0, long: 0,
+  custom: [
+    { weekday: 2, type: "Ritmo de 21 km", km: 5, structure: ritmo(3, 1, "3×1 km", "2 min").structure, paceGoal: { km: 3, maxSecPerKm: TARGET.racePaceMax } },
+    { weekday: 3, type: "Rodagem leve", km: 3 },
+    { weekday: 4, type: "Leve + strides", km: 2 },
+    { weekday: 6, type: "Prova 21 km", km: 21.1, paceGoal: { km: 21, maxSecPerKm: TARGET.racePaceMax } },
+  ],
+};
+
 /** Planilha com os dias escolhidos pelo atleta (sem as personalizações por treino). */
-export function buildPlan(prefs: TrainingDays = DEFAULT_DAYS): PlanWeek[] {
+export function buildPlan(prefs: TrainingDays = DEFAULT_DAYS, legacy: LegacyDays = LEGACY_DAYS): PlanWeek[] {
   const p = validDays(prefs) ? prefs : DEFAULT_DAYS;
-  return TEMPLATE.map((t) => buildWeek(t, p));
+  const old = validLegacyDays(legacy) ? legacy : LEGACY_DAYS;
+  return [...TEMPLATE.map((t) => buildWeek(t, old)), ...CYCLE.map((t) => buildCycleWeek(t, p)), buildWeek(RACE_WEEK, old)];
 }
 
 /** Aplica as personalizações por treino (mudar km, mover dia, pular). */
@@ -237,8 +391,8 @@ export function applyOverrides(plan: PlanWeek[], overrides: WorkoutOverride[]): 
         if (!o) return x;
         const km = o.km && o.km > 0 ? Math.round(o.km * 2) / 2 : x.km;
         const date = o.date && o.date >= w.start && o.date <= end ? o.date : x.date;
-        // Mantém a estrutura escrita na planilha se o km não mudou (só mudou o dia) ou se é intervalado.
-        const keep = km === x.km || x.type === "Intervalado Z3";
+        // Mantém a estrutura escrita na planilha se o km não mudou (só mudou o dia) ou se o treino tem blocos.
+        const keep = km === x.km || hasBlocks(x.type);
         const structure = keep ? x.structure : structureFor(x.type, km);
         return { ...x, km, date, structure, skipped: Boolean(o.skipped) };
       })

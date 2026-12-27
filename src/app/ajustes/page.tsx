@@ -3,17 +3,18 @@ import { getAthlete } from "@/lib/db";
 import { myPlan } from "@/lib/my-plan";
 import { WEEKDAYS } from "@/lib/plan";
 import { requireAthleteId } from "@/lib/session";
-import { Icon, Notice, SectionTitle } from "@/components/ui";
+import { Icon, Notice, SectionTitle, type WorkoutKind } from "@/components/ui";
 import { saveTrainingDays } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 const ORDER = [1, 2, 3, 4, 5, 6, 0]; // segunda → domingo
 
-function DaySelect({ name, value, label }: { name: string; value: number; label: string }) {
+function DaySelect({ name, value, label, icon }: { name: string; value: number; label: string; icon: WorkoutKind }) {
   return (
     <label className="field">
-      <span>{label}</span>
+      <span className={`tile ${icon}`}><Icon name={icon} size={20} /></span>
+      <span className="grow">{label}</span>
       <select name={name} defaultValue={value}>
         {ORDER.map((d) => (
           <option key={d} value={d}>{WEEKDAYS[d]}</option>
@@ -35,17 +36,19 @@ export default async function Ajustes({ searchParams }: { searchParams: Promise<
       </header>
 
       {ok && <Notice>Dias de treino salvos. O plano já foi atualizado.</Notice>}
-      {erro && <Notice tone="warn">Escolha três dias diferentes.</Notice>}
+      {erro && <Notice tone="warn">Escolha cinco dias diferentes.</Notice>}
 
       <section className="card">
         <SectionTitle icon="plan">Dias de treino</SectionTitle>
         <form action={saveTrainingDays} className="form">
-          <DaySelect name="easy1" value={days.easy1} label="Rodagem leve" />
-          <DaySelect name="easy2" value={days.easy2} label="Leve + strides" />
-          <DaySelect name="long" value={days.long} label="Longo" />
+          <DaySelect name="quality" icon="interval" value={days.quality} label="Qualidade (intervalado ou ritmo)" />
+          <DaySelect name="easy1" icon="easy" value={days.easy1} label="Rodagem leve 1" />
+          <DaySelect name="easy2" icon="easy" value={days.easy2} label="Rodagem leve 2" />
+          <DaySelect name="long" icon="long" value={days.long} label="Longo" />
+          <DaySelect name="recovery" icon="recovery" value={days.recovery} label="Recuperação" />
           <p className="small muted">
             Vale para as próximas semanas. Para mudar só um treino, abra-o no Plano. Deixe pelo menos um dia de
-            descanso antes do longo.
+            descanso antes do longo. Se a qualidade ficar colada no longo, o plano troca com uma rodagem leve.
           </p>
           <button className="btn wide" type="submit">Salvar dias</button>
         </form>

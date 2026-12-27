@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { formatDuration, paceFromSpeed, type LoadResult, type LoadStatus } from "@/lib/analysis";
-import { Icon, type IconName, WorkoutIcon, workoutKind } from "./icons";
+import { Icon, type IconName, WorkoutIcon, workoutKind, type WorkoutKind } from "./icons";
 
-export { Icon, WorkoutIcon, workoutKind, type IconName };
+export { Icon, WorkoutIcon, workoutKind, type IconName, type WorkoutKind };
 
 export const ZONE_COLORS = ["var(--z1)", "var(--z2)", "var(--z3)", "var(--z4)", "var(--z5)"];
 
@@ -149,17 +149,7 @@ export function ZoneBar({ seconds }: { seconds: number[] }) {
   );
 }
 
-export function runLine(r: { distance_m: number; moving_time_s: number; avg_speed: number | null; avg_hr: number | null }) {
-  const parts = [
-    km(r.distance_m / 1000, 2),
-    formatDuration(r.moving_time_s),
-    r.avg_speed ? `${paceFromSpeed(r.avg_speed)}/km` : null,
-    r.avg_hr ? `${Math.round(r.avg_hr)} bpm` : null,
-  ];
-  return parts.filter(Boolean).join(" · ");
-}
-
-type RunNumbers = Parameters<typeof runLine>[0];
+type RunNumbers = { distance_m: number; moving_time_s: number; avg_speed: number | null; avg_hr: number | null };
 
 /** Tempo, pace e FC de uma corrida, cada um com seu ícone. */
 export function RunMetrics({ run }: { run: RunNumbers }) {

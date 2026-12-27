@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import { env } from "./env";
 import type { ActivityAnalysis, HrZones } from "./analysis";
-import type { TrainingDays, WorkoutOverride } from "./plan";
+import type { LegacyDays, TrainingDays, WorkoutOverride } from "./plan";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -160,7 +160,10 @@ export function ensurePersonalization(): Promise<void> {
 }
 
 export interface AthletePrefs {
-  days?: TrainingDays;
+  /** Dias do plano antigo (3 corridas), só para o histórico. */
+  days?: LegacyDays;
+  /** Dias do plano atual (5 corridas). */
+  days5?: TrainingDays;
 }
 
 export async function getPrefs(athleteId: number): Promise<AthletePrefs> {

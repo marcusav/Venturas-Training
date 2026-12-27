@@ -8,13 +8,18 @@ import { dateBR, Icon, km, SectionTitle, StateMark, WorkoutIcon, type DayState }
 
 export const dynamic = "force-dynamic";
 
+/** Semanas abertas a partir da atual; o resto do plano fica recolhido. */
+const OPEN_WEEKS = 4;
+
 export default async function Plano() {
   const athleteId = await requireAthleteId();
-  const [{ plan, days }, acts] = await Promise.all([myPlan(athleteId), listActivities(athleteId, 120)]);
+  const [{ plan, days }, acts] = await Promise.all([myPlan(athleteId), listActivities(athleteId, 240)]);
   const runDates = new Set(acts.filter((r) => RUN_TYPES.has(r.sport_type)).map((r) => (r.start_date_local ?? "").slice(0, 10)));
   const today = todayLocal();
   const past = plan.filter((w) => addDays(w.start, 6) < today);
-  const dayNames = [days.easy1, days.easy2, days.long].map((d) => WEEKDAYS[d].slice(0, 3)).join(", ");
+  const rest = plan.filter((w) => !past.includes(w));
+  const week = (w: PlanWeek) => <Week key={w.start} w={w} today={today} runDates={runDates} />;
+  const dayNames = [days.quality, days.easy1, days.easy2, days.long, days.recovery].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => WEEKDAYS[d].slice(0, 3)).join(", ");
 
   return (
     <main className="app">
@@ -32,18 +37,32 @@ export default async function Plano() {
         </Link>
       </section>
 
-      {past.length > 0 && (
-        <details className="pastweeks">
-          <summary>
-            <Icon name="week" />
-            <span className="grow">{past.length === 1 ? "1 semana anterior" : `${past.length} semanas anteriores`}</span>
-            <Icon name="chevron" size={18} />
-          </summary>
-          {past.map((w) => <Week key={w.start} w={w} today={today} runDates={runDates} />)}
-        </details>
-      )}
-      {plan.filter((w) => !past.includes(w)).map((w) => <Week key={w.start} w={w} today={today} runDates={runDates} />)}
+      <WeekGroup label={past.length === 1 ? "1 semana anterior" : `${past.length} semanas anteriores`} show={past.length > 0}>
+        {past.map(week)}
+      </WeekGroup>
+      {rest.slice(0, OPEN_WEEKS).map(week)}
+      <WeekGroup
+        label={rest.length === OPEN_WEEKS + 1 ? "Mais 1 semana do plano" : `Mais ${rest.length - OPEN_WEEKS} semanas do plano`}
+        show={rest.length > OPEN_WEEKS}
+      >
+        {rest.slice(OPEN_WEEKS).map(week)}
+      </WeekGroup>
     </main>
+  );
+}
+
+/** Semanas recolhidas, abertas com um toque. */
+function WeekGroup({ label, show, children }: { label: string; show: boolean; children: React.ReactNode }) {
+  if (!show) return null;
+  return (
+    <details className="weekgroup">
+      <summary>
+        <Icon name="week" />
+        <span className="grow">{label}</span>
+        <Icon name="chevron" size={18} />
+      </summary>
+      {children}
+    </details>
   );
 }
 

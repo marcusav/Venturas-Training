@@ -93,7 +93,7 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return <C size={size} strokeWidth={2} aria-hidden="true" focusable="false" />;
 }
 
-type WorkoutKind = "easy" | "recovery" | "strides" | "interval" | "tempo" | "long" | "race";
+export type WorkoutKind = "easy" | "recovery" | "strides" | "interval" | "tempo" | "long" | "race";
 
 /** Ícone/cor pelo nome do tipo de treino. Nomes desconhecidos caem em "easy". */
 export function workoutKind(type: string): WorkoutKind {
@@ -101,7 +101,7 @@ export function workoutKind(type: string): WorkoutKind {
   if (/intervalad|tiros|vo2/.test(t)) return "interval";
   if (/strides/.test(t)) return "strides";
   if (/long/.test(t)) return "long";
-  if (/prova|meia maratona|simulado/.test(t)) return "race";
+  if (/prova|teste|meia maratona|simulado/.test(t)) return "race";
   if (/ritmo|limiar|tempo|progressiv/.test(t)) return "tempo";
   if (/regenerativ|recupera/.test(t)) return "recovery";
   return "easy";
