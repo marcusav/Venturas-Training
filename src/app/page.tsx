@@ -4,11 +4,12 @@ import { verdictOf } from "@/lib/coach";
 import { getAthlete, listActivities } from "@/lib/db";
 import { myPlan } from "@/lib/my-plan";
 import { RUN_TYPES, toSummary } from "@/lib/pipeline";
-import { nextWorkout, todayLocal, weekFor } from "@/lib/plan";
+import { addDays, nextWorkout, todayLocal, weekdayOf, weekFor } from "@/lib/plan";
 import { requireAthleteId } from "@/lib/session";
 import { dateBR, Icon, km, LoadCard, Notice, RunItem, RunMetrics, SectionTitle, SyncButton, WeekStrip, type DayState } from "@/components/ui";
+import { DayChooser } from "@/components/DayChooser";
 import { Big, WorkoutFace } from "@/components/hero";
-import { toggleSkip } from "./actions";
+import { saveWeekDays, toggleSkip } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -20,11 +21,11 @@ function greeting() {
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ sync?: string; erro?: string }>;
+  searchParams: Promise<{ sync?: string; ok?: string; erro?: string }>;
 }) {
   const athleteId = await requireAthleteId();
-  const { sync, erro } = await searchParams;
-  const [all, athlete, { plan }] = await Promise.all([
+  const { sync, ok, erro } = await searchParams;
+  const [all, athlete, { plan, weekDays }] = await Promise.all([
     listActivities(athleteId, 56),
     getAthlete(athleteId),
     myPlan(athleteId),
@@ -33,6 +34,10 @@ export default async function Home({
   const load = computeLoad(all.map(toSummary));
   const today = todayLocal();
   const week = weekFor(today, plan);
+  // No domingo pergunta os dias da semana que vem; na segunda, os da atual, se ainda não escolheu.
+  const wd = weekdayOf(today);
+  const asking = wd === 0 ? weekFor(addDays(today, 1), plan) : wd === 1 ? week : null;
+  const ask = asking?.days && !weekDays[asking.start] ? { start: asking.start, days: asking.days } : null;
   const runByDate = new Map(runs.map((r) => [(r.start_date_local ?? "").slice(0, 10), r]));
   const todayRun = runByDate.get(today);
   const next = nextWorkout(today, plan);
@@ -65,7 +70,9 @@ export default async function Home({
       </header>
 
       {sync && <Notice>Sincronizado: {sync} atividades importadas.</Notice>}
-      {erro && <Notice tone="warn">Não foi possível sincronizar com o Strava agora. Tente de novo em alguns minutos.</Notice>}
+      {ok && <Notice>Dias da semana salvos.</Notice>}
+      {erro === "dias" && <Notice tone="warn">Escolha cinco dias da semana.</Notice>}
+      {erro && erro !== "dias" && <Notice tone="warn">Não foi possível sincronizar com o Strava agora. Tente de novo em alguns minutos.</Notice>}
 
       {todayRun ? (
         <section className="hero done">
@@ -98,6 +105,13 @@ export default async function Home({
         <section className="hero">
           <div className="eyebrow">Planilha concluída</div>
           <div className="title">Peça ao treinador o próximo ciclo.</div>
+        </section>
+      )}
+
+      {ask && (
+        <section className="card">
+          <SectionTitle icon="plan">{wd === 0 ? "Que dias você treina na semana que vem?" : "Que dias você treina nesta semana?"}</SectionTitle>
+          <DayChooser action={saveWeekDays} value={ask.days} start={ask.start} back="/" label="Confirmar dias" />
         </section>
       )}
 
