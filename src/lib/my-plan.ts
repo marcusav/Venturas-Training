@@ -5,8 +5,8 @@ import { applyOverrides, buildPlan, DEFAULT_DAYS, type PlanWeek, type TrainingDa
 export async function myPlan(athleteId: number): Promise<{ plan: PlanWeek[]; days: TrainingDays }> {
   try {
     const [prefs, overrides] = await Promise.all([getPrefs(athleteId), listOverrides(athleteId)]);
-    const days = prefs.days ?? DEFAULT_DAYS;
-    return { plan: applyOverrides(buildPlan(days), overrides), days };
+    const days = prefs.days5 ?? DEFAULT_DAYS;
+    return { plan: applyOverrides(buildPlan(days, prefs.days), overrides), days };
   } catch (e) {
     console.error("myPlan", e);
     return { plan: buildPlan(), days: DEFAULT_DAYS };

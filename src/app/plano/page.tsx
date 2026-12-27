@@ -13,7 +13,7 @@ export default async function Plano() {
   const [{ plan, days }, acts] = await Promise.all([myPlan(athleteId), listActivities(athleteId, 120)]);
   const runDates = new Set(acts.filter((r) => RUN_TYPES.has(r.sport_type)).map((r) => (r.start_date_local ?? "").slice(0, 10)));
   const today = todayLocal();
-  const dayNames = [days.easy1, days.easy2, days.long].map((d) => WEEKDAYS[d].slice(0, 3)).join(", ");
+  const dayNames = [days.quality, days.easy1, days.easy2, days.long, days.recovery].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => WEEKDAYS[d].slice(0, 3)).join(", ");
 
   return (
     <main className="app">
