@@ -6,7 +6,8 @@ import { myPlan } from "@/lib/my-plan";
 import { RUN_TYPES, toSummary } from "@/lib/pipeline";
 import { nextWorkout, todayLocal, weekFor } from "@/lib/plan";
 import { requireAthleteId } from "@/lib/session";
-import { dateBR, Icon, km, LoadCard, runLine, WeekStrip, type DayState } from "@/components/ui";
+import { dateBR, Icon, km, LoadCard, Notice, RunItem, RunMetrics, SectionTitle, SyncButton, WeekStrip, type DayState } from "@/components/ui";
+import { Big, WorkoutFace } from "@/components/hero";
 import { toggleSkip } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -60,33 +61,26 @@ export default async function Home({
           <div className="small muted">{greeting()}{athlete?.firstname ? `, ${athlete.firstname}` : ""}</div>
           <h1>Hoje</h1>
         </div>
-        <form action="/api/sync" method="post">
-          <button className="iconbtn" type="submit" aria-label="Sincronizar com o Strava" title="Sincronizar">
-            <Icon name="sync" />
-          </button>
-        </form>
+        <SyncButton />
       </header>
 
-      {sync && <p className="notice">Sincronizado: {sync} atividades importadas.</p>}
-      {erro && <p className="notice">Não foi possível sincronizar com o Strava agora. Tente de novo em alguns minutos.</p>}
+      {sync && <Notice>Sincronizado: {sync} atividades importadas.</Notice>}
+      {erro && <Notice tone="warn">Não foi possível sincronizar com o Strava agora. Tente de novo em alguns minutos.</Notice>}
 
       {todayRun ? (
         <section className="hero done">
-          <div className="eyebrow">Treino de hoje feito <Icon name="check" size={16} /></div>
-          <div className="big">{km(todayRun.distance_m / 1000, 1)}</div>
-          <div className="sub">{runLine(todayRun)}</div>
-          {verdictOf(todayRun.feedback) && <p className="small">{verdictOf(todayRun.feedback)}</p>}
+          <div className="eyebrow"><Icon name="check" size={16} /> Treino de hoje feito</div>
+          <Big value={todayRun.distance_m / 1000} />
+          <RunMetrics run={todayRun} />
+          {verdictOf(todayRun.feedback) && <p className="sub">{verdictOf(todayRun.feedback)}</p>}
           <div className="actions">
-            <Link className="btn light" href={`/corridas/${todayRun.id}`}>Ver análise</Link>
+            <Link className="btn light" href={`/corridas/${todayRun.id}`}><Icon name="runs" size={18} /> Ver análise</Link>
           </div>
         </section>
       ) : next ? (
         <section className="hero">
           <div className="eyebrow">{isToday ? "Treino de hoje" : `Próximo treino · ${dateBR(next.date)}`}</div>
-          <div className="big">{km(next.km)}</div>
-          <div className="title">{next.type}</div>
-          <div className="sub">{next.structure}</div>
-          <div className="pill">{next.target}</div>
+          <WorkoutFace w={next} />
           <div className="actions">
             <Link className="btn light" href={`/treino/${next.plannedDate}`}>
               <Icon name="edit" size={18} /> Ajustar
@@ -109,11 +103,11 @@ export default async function Home({
 
       {week && (
         <section className="card">
-          <div className="row">
-            <h2>{week.label}</h2>
-            <Link className="small" href="/plano">Ver plano</Link>
+          <div className="row head">
+            <SectionTitle icon="week">{week.label}</SectionTitle>
+            <Link className="more" href="/plano">Ver plano</Link>
           </div>
-          <WeekStrip start={week.start} today={today} states={states} />
+          <WeekStrip start={week.start} today={today} states={states} workouts={week.workouts} />
           <div className="progress" aria-label="Progresso da semana">
             <i style={{ width: `${Math.min(100, (weekKmDone / Math.max(weekKmPlan, 1)) * 100)}%` }} />
           </div>
@@ -127,25 +121,16 @@ export default async function Home({
       <LoadCard load={load} />
 
       <section className="card">
-        <div className="row">
-          <h2>Últimas corridas</h2>
-          <Link className="small" href="/corridas">Ver todas</Link>
+        <div className="row head">
+          <SectionTitle icon="runs">Últimas corridas</SectionTitle>
+          <Link className="more" href="/corridas">Ver todas</Link>
         </div>
         {runs.length === 0 ? (
           <p className="muted">Nenhuma corrida ainda. Toque em sincronizar para importar do Strava.</p>
         ) : (
           <ul className="list nav">
             {runs.slice(0, 3).map((r) => (
-              <li key={r.id}>
-                <Link href={`/corridas/${r.id}`}>
-                  <div>
-                    <strong>{r.name ?? "Corrida"}</strong>
-                    <div className="small muted">{dateBR(r.start_date_local ?? r.start_date.toISOString())} · {runLine(r)}</div>
-                    {verdictOf(r.feedback) && <div className="small">{verdictOf(r.feedback)}</div>}
-                  </div>
-                  <Icon name="chevron" />
-                </Link>
-              </li>
+              <RunItem key={r.id} run={r} date={r.start_date_local ?? r.start_date.toISOString()} verdict={verdictOf(r.feedback)} />
             ))}
           </ul>
         )}
